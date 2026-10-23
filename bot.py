@@ -1,0 +1,425 @@
+import json
+import os
+from telegram import (
+    Update,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+)
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    CallbackQueryHandler,
+    ContextTypes,
+)
+
+TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
+DATA_FILE = "participants.json"
+
+LANGUAGES = {
+    "ru": "Русский",
+    "uz": "O‘zbekcha",
+    "en": "English",
+}
+
+TEXTS = {
+    "ru": {
+        "welcome": (
+            "📚 Добро пожаловать в «Разбор»!\n\n"
+            "Книги, интересные дискуссии, книжные игры "
+            "и новые знакомства — всё это ждёт тебя в нашем клубе.\n\n"
+            "Выбери язык общения с ботом:"
+        ),
+        "reading": "На каком языке тебе комфортнее читать и обсуждать книги?",
+        "time": "🕒 Когда тебе удобно посещать встречи?\nМожно выбрать несколько вариантов.",
+        "days": "📅 В какие дни недели тебе удобно встречаться?\nМожно выбрать несколько вариантов.",
+        "done": (
+            "📚 Спасибо за ответы!\n\n"
+            "Мы формируем расписание книжного клуба «Разбор» "
+            "и пока собираем информацию об участниках.\n\n"
+            "Когда определим дату, время и место встречи, "
+            "мы отправим тебе уведомление.\n\n"
+            "А пока следи за новостями клуба и готовься "
+            "к интересным книжным дискуссиям! ❤️"
+        ),
+        "choose": "Выбери вариант:",
+        "saved": "Ответ сохранён!",
+        "menu": "Что хочешь сделать?",
+        "edit": "✏️ Изменить ответы",
+        "channel": "📢 Telegram-канал",
+        "reading_done": "Язык чтения",
+        "time_done": "Время",
+        "days_done": "Дни",
+        "any": "🔄 Любой день",
+        "finish": "✅ Подтвердить выбор",
+        "back": "⬅️ Назад",
+        "ask_time": "Выбери удобное время:",
+        "ask_days": "Выбери удобные дни:",
+        "saved_again": "Твои ответы обновлены!",
+        "select_one": "Пожалуйста, выбери хотя бы один вариант.",
+        "admin": "Эта команда доступна только организатору.",
+        "stats": "📊 Участников в анкете: {count}",
+    },
+    "uz": {
+        "welcome": (
+            "📚 «Разбор» kitob klubiga xush kelibsiz!\n\n"
+            "Kitoblar, qiziqarli munozaralar, viktorinalar "
+            "va yangi tanishuvlar sizni kutmoqda.\n\n"
+            "Bot tilini tanlang:"
+        ),
+        "reading": "Kitoblarni qaysi tilda o‘qish va muhokama qilish sizga qulay?",
+        "time": "🕒 Uchrashuvlarga qaysi vaqtda kelishingiz qulay?\nBir nechta variantni tanlashingiz mumkin.",
+        "days": "📅 Haftaning qaysi kunlari sizga qulay?\nBir nechta variantni tanlashingiz mumkin.",
+        "done": (
+            "📚 Javoblaringiz uchun rahmat!\n\n"
+            "«Разбор» kitob klubi uchrashuvlari jadvalini tuzmoqdamiz "
+            "va hozircha ishtirokchilar haqida ma’lumot yig‘moqdamiz.\n\n"
+            "Uchrashuv sanasi, vaqti va joyi aniqlangach, "
+            "sizga xabar yuboramiz.\n\n"
+            "Klub yangiliklarini kuzatib boring! ❤️"
+        ),
+        "choose": "Variantni tanlang:",
+        "saved": "Javob saqlandi!",
+        "menu": "Nima qilmoqchisiz?",
+        "edit": "✏️ Javoblarni o‘zgartirish",
+        "channel": "📢 Telegram kanal",
+        "reading_done": "O‘qish tili",
+        "time_done": "Vaqt",
+        "days_done": "Kunlar",
+        "any": "🔄 Istalgan kun",
+        "finish": "✅ Tanlovni tasdiqlash",
+        "back": "⬅️ Orqaga",
+        "ask_time": "Qulay vaqtni tanlang:",
+        "ask_days": "Qulay kunlarni tanlang:",
+        "saved_again": "Javoblaringiz yangilandi!",
+        "select_one": "Kamida bitta variantni tanlang.",
+        "admin": "Bu buyruq faqat tashkilotchi uchun.",
+        "stats": "📊 Anketani to‘ldirganlar: {count}",
+    },
+    "en": {
+        "welcome": (
+            "📚 Welcome to Razbor Book Club!\n\n"
+            "Books, interesting discussions, book games, "
+            "and new friendships await you.\n\n"
+            "Choose your bot language:"
+        ),
+        "reading": "Which language would you prefer to read and discuss books in?",
+        "time": "🕒 What times work for you?\nYou can select more than one option.",
+        "days": "📅 Which days of the week work for you?\nYou can select more than one option.",
+        "done": (
+            "📚 Thank you for your answers!\n\n"
+            "We are planning the Razbor Book Club schedule "
+            "and collecting participants' preferences.\n\n"
+            "We will notify you when the meeting date, time, "
+            "and location are confirmed.\n\n"
+            "Stay tuned for club updates! ❤️"
+        ),
+        "choose": "Choose an option:",
+        "saved": "Your answer has been saved!",
+        "menu": "What would you like to do?",
+        "edit": "✏️ Edit answers",
+        "channel": "📢 Telegram channel",
+        "reading_done": "Reading language",
+        "time_done": "Time",
+        "days_done": "Days",
+        "any": "🔄 Any day",
+        "finish": "✅ Confirm selection",
+        "back": "⬅️ Back",
+        "ask_time": "Choose convenient times:",
+        "ask_days": "Choose convenient days:",
+        "saved_again": "Your answers have been updated!",
+        "select_one": "Please select at least one option.",
+        "admin": "This command is available only to the organizer.",
+        "stats": "📊 Completed questionnaires: {count}",
+    },
+}
+
+READING_LANGS = {
+    "ru": ["Русский", "Узбекский", "Английский", "Без разницы"],
+    "uz": ["Rus tili", "O‘zbek tili", "Ingliz tili", "Farqi yo‘q"],
+    "en": ["Russian", "Uzbek", "English", "No preference"],
+}
+
+TIMES = ["10:00–12:00", "14:00–17:00", "17:00–20:00"]
+DAYS = [
+    "Понедельник",
+    "Вторник",
+    "Среда",
+    "Четверг",
+    "Пятница",
+    "Суббота",
+    "Воскресенье",
+]
+
+# После первого запуска сюда можно добавить свой Telegram ID
+ADMIN_IDS = [5257228897]
+
+def load_data():
+    if not os.path.exists(DATA_FILE):
+        return {}
+    try:
+        with open(DATA_FILE, "r", encoding="utf-8") as file:
+            return json.load(file)
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+def save_data(data):
+    with open(DATA_FILE, "w", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=2)
+
+def get_user_data(user_id):
+    data = load_data()
+    key = str(user_id)
+    if key not in data:
+        data[key] = {
+            "language": "ru",
+            "reading_language": None,
+            "times": [],
+            "days": [],
+            "completed": False,
+        }
+        save_data(data)
+    return data[key]
+
+def keyboard(rows):
+    return InlineKeyboardMarkup(rows)
+
+def language_keyboard():
+    return keyboard([
+        [InlineKeyboardButton("🇷🇺 Русский", callback_data="lang_ru")],
+        [InlineKeyboardButton("🇺🇿 O‘zbekcha", callback_data="lang_uz")],
+        [InlineKeyboardButton("🇬🇧 English", callback_data="lang_en")],
+    ])
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    get_user_data(user.id)
+    await update.message.reply_text(
+        TEXTS["ru"]["welcome"],
+        reply_markup=language_keyboard(),
+    )
+
+async def show_reading_language(query, user_id):
+    data = load_data()
+    lang = data[str(user_id)]["language"]
+    options = READING_LANGS[lang]
+    rows = [
+        [InlineKeyboardButton(option, callback_data=f"read_{i}")]
+        for i, option in enumerate(options)
+    ]
+    await query.edit_message_text(
+        TEXTS[lang]["reading"],
+        reply_markup=keyboard(rows),
+    )
+
+async def show_times(query, user_id):
+    data = load_data()
+    lang = data[str(user_id)]["language"]
+    selected = data[str(user_id)]["times"]
+    rows = []
+    for i, time in enumerate(TIMES):
+        mark = "✅ " if time in selected else ""
+        rows.append([
+            InlineKeyboardButton(mark + time, callback_data=f"time_{i}")
+        ])
+    rows.append([
+        InlineKeyboardButton(TEXTS[lang]["finish"], callback_data="time_done")
+    ])
+    await query.edit_message_text(
+        TEXTS[lang]["time"],
+        reply_markup=keyboard(rows),
+    )
+
+async def show_days(query, user_id):
+    data = load_data()
+    lang = data[str(user_id)]["language"]
+    selected = data[str(user_id)]["days"]
+    rows = []
+    for i, day in enumerate(DAYS):
+        mark = "✅ " if day in selected else ""
+        rows.append([
+            InlineKeyboardButton(mark + day, callback_data=f"day_{i}")
+        ])
+    rows.append([
+        InlineKeyboardButton(TEXTS[lang]["any"], callback_data="day_any")
+    ])
+    rows.append([
+        InlineKeyboardButton(TEXTS[lang]["finish"], callback_data="days_done")
+    ])
+    await query.edit_message_text(
+        TEXTS[lang]["days"],
+        reply_markup=keyboard(rows),
+    )
+
+async def show_menu(query, user_id):
+    data = load_data()
+    lang = data[str(user_id)]["language"]
+    rows = [
+        [InlineKeyboardButton(TEXTS[lang]["edit"], callback_data="edit")],
+    ]
+    await query.edit_message_text(
+        TEXTS[lang]["done"],
+        reply_markup=keyboard(rows),
+    )
+
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    user_id = query.from_user.id
+    data = load_data()
+    key = str(user_id)
+
+    if key not in data:
+        data[key] = {
+            "language": "ru",
+            "reading_language": None,
+            "times": [],
+            "days": [],
+            "completed": False,
+        }
+
+    user = data[key]
+    action = query.data
+
+    if action.startswith("lang_"):
+        user["language"] = action.split("_")[1]
+        save_data(data)
+        await show_reading_language(query, user_id)
+        return
+
+    lang = user["language"]
+
+    if action.startswith("read_"):
+        idx = int(action.split("_")[1])
+        user["reading_language"] = READING_LANGS[lang][idx]
+        save_data(data)
+        await show_times(query, user_id)
+        return
+
+    if action.startswith("time_") and action != "time_done":
+        idx = int(action.split("_")[1])
+        chosen = TIMES[idx]
+        if chosen in user["times"]:
+            user["times"].remove(chosen)
+        else:
+            user["times"].append(chosen)
+        save_data(data)
+        await show_times(query, user_id)
+        return
+
+    if action == "time_done":
+        if not user["times"]:
+            await query.answer(TEXTS[lang]["select_one"], show_alert=True)
+            return
+        save_data(data)
+        await show_days(query, user_id)
+        return
+
+    if action.startswith("day_") and action not in ("day_any", "days_done"):
+        idx = int(action.split("_")[1])
+        chosen = DAYS[idx]
+        if chosen in user["days"]:
+            user["days"].remove(chosen)
+        else:
+            user["days"].append(chosen)
+        save_data(data)
+        await show_days(query, user_id)
+        return
+
+    if action == "day_any":
+        user["days"] = ["Любой день"]
+        save_data(data)
+        await show_days(query, user_id)
+        return
+
+    if action == "days_done":
+        if not user["days"]:
+            await query.answer(TEXTS[lang]["select_one"], show_alert=True)
+            return
+        user["completed"] = True
+        save_data(data)
+        await show_menu(query, user_id)
+        return
+
+    if action == "edit":
+        user["completed"] = False
+        save_data(data)
+        await show_reading_language(query, user_id)
+        return
+
+async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+
+    if user_id not in ADMIN_IDS:
+        await update.message.reply_text(
+            "Эта команда доступна только организатору."
+        )
+        return
+
+    data = load_data()
+    participants = [
+        item for item in data.values()
+        if item.get("completed")
+    ]
+
+    total = len(participants)
+
+    reading_counts = {}
+    time_counts = {time: 0 for time in TIMES}
+    day_counts = {day: 0 for day in DAYS}
+    any_day_count = 0
+
+    for person in participants:
+        language = person.get("reading_language") or "Не выбрано"
+        reading_counts[language] = reading_counts.get(language, 0) + 1
+
+        for time in person.get("times", []):
+            if time in time_counts:
+                time_counts[time] += 1
+
+        for day in person.get("days", []):
+            if day == "Любой день":
+                any_day_count += 1
+            elif day in day_counts:
+                day_counts[day] += 1
+
+    message = [
+        "📊 СТАТИСТИКА «РАЗБОРА»",
+        "",
+        f"👥 Заполнили анкету: {total}",
+        "",
+        "📚 Язык чтения:"
+    ]
+
+    if reading_counts:
+        for language, count in reading_counts.items():
+            message.append(f"• {language} — {count}")
+    else:
+        message.append("Пока нет ответов.")
+
+    message.extend(["", "🕒 Удобное время:"])
+
+    for time, count in time_counts.items():
+        message.append(f"• {time} — {count}")
+
+    message.extend(["", "📅 Удобные дни:"])
+
+    for day, count in day_counts.items():
+        message.append(f"• {day} — {count}")
+
+    message.append(f"• Любой день — {any_day_count}")
+
+    await update.message.reply_text("\n".join(message))
+def main():
+    app = Application.builder().token(TOKEN).build()
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("stats", stats))
+    app.add_handler(CallbackQueryHandler(button_handler))
+
+    print('Бот «Разбор» запущен!')
+    app.run_polling()
+
+
+
+if __name__ == "__main__":
+    main()
