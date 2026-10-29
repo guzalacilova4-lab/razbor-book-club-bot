@@ -15,6 +15,12 @@ from telegram.ext import (
 TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 DATA_FILE = "participants.json"
 
+# Реквизиты для оплаты участия во встрече
+PAYMENT_CARD = "9860080164026348"
+PAYMENT_RECIPIENT = "Гузаль Ачилова"
+MEETING_FEE = "50 000 сум"
+ADMIN_IDS = [5257228897]
+
 LANGUAGES = {
     "ru": "Русский",
     "uz": "O‘zbekcha",
@@ -58,6 +64,10 @@ TEXTS = {
         "select_one": "Пожалуйста, выбери хотя бы один вариант.",
         "admin": "Эта команда доступна только организатору.",
         "stats": "📊 Участников в анкете: {count}",
+        "rsvp_button": "✅ Я приду",
+        "rsvp_saved": "Спасибо! Твоё участие отмечено. 🤎",
+        "broadcast_usage": "Использование: /broadcast текст сообщения",
+        "broadcast_done": "Рассылка завершена. Отправлено: {sent}, не удалось: {failed}.",
     },
     "uz": {
         "welcome": (
@@ -94,6 +104,10 @@ TEXTS = {
         "select_one": "Kamida bitta variantni tanlang.",
         "admin": "Bu buyruq faqat tashkilotchi uchun.",
         "stats": "📊 Anketani to‘ldirganlar: {count}",
+        "rsvp_button": "✅ Men qatnashaman",
+        "rsvp_saved": "Rahmat! Ishtirokingiz belgilandi. 🤎",
+        "broadcast_usage": "Foydalanish: /broadcast xabar matni",
+        "broadcast_done": "Xabar yuborildi. Yetkazildi: {sent}, yuborilmadi: {failed}.",
     },
     "en": {
         "welcome": (
@@ -130,6 +144,10 @@ TEXTS = {
         "select_one": "Please select at least one option.",
         "admin": "This command is available only to the organizer.",
         "stats": "📊 Completed questionnaires: {count}",
+        "rsvp_button": "✅ I'll attend",
+        "rsvp_saved": "Thank you! Your attendance has been recorded. 🤎",
+        "broadcast_usage": "Usage: /broadcast message text",
+        "broadcast_done": "Broadcast finished. Sent: {sent}, failed: {failed}.",
     },
 }
 
@@ -149,9 +167,6 @@ DAYS = [
     "Суббота",
     "Воскресенье",
 ]
-
-# После первого запуска сюда можно добавить свой Telegram ID
-ADMIN_IDS = [5257228897]
 
 def load_data():
     if not os.path.exists(DATA_FILE):
@@ -386,6 +401,9 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "📊 СТАТИСТИКА «РАЗБОРА»",
         "",
         f"👥 Заполнили анкету: {total}",
+        f"📅 Подтвердили участие во встрече: {sum(1 for p in participants if p.get('meeting_rsvp'))}",
+        f"💳 Оплату подтвердили: {sum(1 for p in participants if p.get('paid'))}",
+        f"🔔 Сообщили об оплате: {sum(1 for p in participants if p.get('payment_claimed'))}",
         "",
         "📚 Язык чтения:"
     ]
@@ -409,11 +427,265 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message.append(f"• Любой день — {any_day_count}")
 
     await update.message.reply_text("\n".join(message))
+async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Admin-only broadcast to users who completed the registration questionnaire.
+    Usage: /broadcast Your announcement text
+    """
+    user_id = update.effective_user.id
+
+    if user_id not in ADMIN_IDS:
+        await update.message.reply_text("Эта команда доступна только организатору.")
+        return
+
+    message_text = " ".join(context.args).strip()
+    if not message_text:
+        await update.message.reply_text(
+            "Использование: /broadcast текст сообщения\\n\\n"
+            "Например: /broadcast 📚 Первая встреча «Разбора» состоится..."
+        )
+        return
+
+    data = load_data()
+    recipients = [
+        int(user_key)
+        for user_key, person in data.items()
+        if person.get("completed")
+    ]
+
+    reply_markup = keyboard([
+        [InlineKeyboardButton("✅ Я приду / Men qatnashaman / I'll attend", callback_data="rsvp_yes")]
+    ])
+
+    sent = 0
+    failed = 0
+    for recipient_id in recipients:
+        try:
+            await context.bot.send_message(
+                chat_id=recipient_id,
+                text=message_text,
+                reply_markup=reply_markup,
+            )
+            sent += 1
+        except Exception as exc:
+            print(f"Не удалось отправить сообщение пользователю {recipient_id}: {exc}")
+            failed += 1
+
+    await update.message.reply_text(
+        f"Рассылка завершена.\\nОтправлено: {sent}\\nНе удалось: {failed}"
+    )
+
+
+async def rsvp_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    data = load_data()
+    user_key = str(query.from_user.id)
+    if user_key not in data:
+        await query.answer("Сначала запусти бота через /start.", show_alert=True)
+        return
+
+    data[user_key]["meeting_rsvp"] = True
+    save_data(data)
+    lang = data[user_key].get("language", "ru")
+    if lang not in PAYMENT_TEXTS:
+        lang = "ru"
+    paid_label = {
+        "ru": "💸 Я оплатил(а)",
+        "uz": "💸 To‘lov qildim",
+        "en": "💸 I've paid",
+    }[lang]
+    await query.edit_message_text(
+        PAYMENT_TEXTS[lang],
+        reply_markup=keyboard([
+            [InlineKeyboardButton(paid_label, callback_data="paid_request")]
+        ]),
+    )
+
+
+MEETING_TEXTS = {
+    "ru": (
+        "📚 Первая встреча книжного клуба «Разбор»!\n\n"
+        "Обсуждаем «Скотный двор» Джорджа Оруэлла.\n\n"
+        "📅 31 октября, суббота\n"
+        "🕔 17:00–20:00\n"
+        "📍 Кафе Americano, Самарканд\n"
+        "🗺 ул. Амира Темура, 154\n"
+        "💳 Участие — 50 000 сум. Еда и напитки оплачиваются отдельно.\n\n"
+        "Чтобы продолжить запись, нажмите «Я приду»."
+    ),
+    "uz": (
+        "📚 «Разбор» kitob klubining ilk uchrashuvi!\n\n"
+        "Jorj Oruellning «Molxona» asarini muhokama qilamiz.\n\n"
+        "📅 31-oktabr, shanba\n"
+        "🕔 17:00–20:00\n"
+        "📍 Americano kafesi, Samarqand\n"
+        "🗺 Amir Temur ko‘chasi, 154-uy\n"
+        "💳 Ishtirok narxi — 50 000 so‘m. Taom va ichimliklar alohida to‘lanadi.\n\n"
+        "Yozilishni davom ettirish uchun «Men qatnashaman» tugmasini bosing."
+    ),
+    "en": (
+        "📚 The first Razbor Book Club meeting!\n\n"
+        "We will discuss George Orwell's Animal Farm.\n\n"
+        "📅 Saturday, 31 October\n"
+        "🕔 17:00–20:00\n"
+        "📍 Café Americano, Samarkand\n"
+        "🗺 154 Amir Temur Street\n"
+        "💳 Participation fee: 50,000 UZS. Food and drinks are paid separately.\n\n"
+        "Press “I'll attend” to continue your registration."
+    ),
+}
+
+PAYMENT_TEXTS = {
+    "ru": (
+        "💳 Оплата участия во встрече «Разбор»\n\n"
+        f"Стоимость: {MEETING_FEE}\n"
+        "Банк: HUMO\n"
+        f"Получатель: {PAYMENT_RECIPIENT}\n"
+        f"Номер карты: {PAYMENT_CARD}\n\n"
+        "После перевода нажмите «Я оплатил(а)». "
+        "Мы проверим поступление денег и подтвердим оплату вручную.\n\n"
+        "☕ Еда и напитки оплачиваются отдельно."
+    ),
+    "uz": (
+        "💳 «Разбор» uchrashuvi uchun to‘lov\n\n"
+        f"Narxi: {MEETING_FEE}\n"
+        "Karta turi: HUMO\n"
+        f"Qabul qiluvchi: {PAYMENT_RECIPIENT}\n"
+        f"Karta raqami: {PAYMENT_CARD}\n\n"
+        "Pul o‘tkazganingizdan so‘ng «To‘lov qildim» tugmasini bosing. "
+        "To‘lovni tekshirib, qo‘lda tasdiqlaymiz.\n\n"
+        "☕ Taom va ichimliklar alohida to‘lanadi."
+    ),
+    "en": (
+        "💳 Payment for the Razbor meeting\n\n"
+        f"Fee: {MEETING_FEE}\n"
+        "Card type: HUMO\n"
+        f"Recipient: {PAYMENT_RECIPIENT}\n"
+        f"Card number: {PAYMENT_CARD}\n\n"
+        "After transferring the money, press “I've paid”. "
+        "We will check the transfer and confirm payment manually.\n\n"
+        "☕ Food and drinks are paid separately."
+    ),
+}
+
+async def meeting(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Send the fixed meeting announcement in each participant's selected bot language."""
+    user_id = update.effective_user.id
+    if user_id not in ADMIN_IDS:
+        await update.message.reply_text("Эта команда доступна только организатору.")
+        return
+
+    data = load_data()
+    sent = failed = 0
+    for user_key, person in data.items():
+        if not person.get("completed"):
+            continue
+        lang = person.get("language", "ru")
+        if lang not in MEETING_TEXTS:
+            lang = "ru"
+        label = {
+            "ru": "✅ Я приду",
+            "uz": "✅ Men qatnashaman",
+            "en": "✅ I'll attend",
+        }[lang]
+        try:
+            await context.bot.send_message(
+                chat_id=int(user_key),
+                text=MEETING_TEXTS[lang],
+                reply_markup=keyboard([[InlineKeyboardButton(label, callback_data="rsvp_yes")]]),
+            )
+            sent += 1
+        except Exception as exc:
+            print(f"Не удалось отправить объявление пользователю {user_key}: {exc}")
+            failed += 1
+    await update.message.reply_text(
+        f"Объявление отправлено: {sent}. Не удалось отправить: {failed}."
+    )
+
+async def paid_request_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    user_key = str(query.from_user.id)
+    data = load_data()
+    if user_key not in data:
+        await query.answer("Сначала запусти бота через /start.", show_alert=True)
+        return
+
+    data[user_key]["payment_claimed"] = True
+    save_data(data)
+    person = data[user_key]
+    name = query.from_user.full_name or "Без имени"
+    username = f" (@{query.from_user.username})" if query.from_user.username else ""
+    for admin_id in ADMIN_IDS:
+        try:
+            await context.bot.send_message(
+                chat_id=admin_id,
+                text=(
+                    "🔔 Участник сообщил об оплате.\n"
+                    f"Имя: {name}{username}\n"
+                    f"Telegram ID: {user_key}\n"
+                    "Проверь поступление денег. Для подтверждения отправь:\n"
+                    f"/paid {user_key}"
+                ),
+            )
+        except Exception as exc:
+            print(f"Не удалось уведомить администратора {admin_id}: {exc}")
+
+    lang = person.get("language", "ru")
+    messages = {
+        "ru": "Спасибо! Я сообщила организатору. Оплата будет подтверждена после проверки поступления денег.",
+        "uz": "Rahmat! Tashkilotchiga xabar berdik. To‘lov pul kelib tushgani tekshirilgach tasdiqlanadi.",
+        "en": "Thank you! The organizer has been notified. Payment will be confirmed after the transfer is checked.",
+    }
+    await query.edit_message_reply_markup(reply_markup=None)
+    await context.bot.send_message(chat_id=int(user_key), text=messages.get(lang, messages["ru"]))
+
+async def paid(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Admin confirms payment: /paid TELEGRAM_ID"""
+    if update.effective_user.id not in ADMIN_IDS:
+        await update.message.reply_text("Эта команда доступна только организатору.")
+        return
+    if not context.args or not context.args[0].isdigit():
+        await update.message.reply_text("Формат: /paid Telegram_ID")
+        return
+
+    user_key = context.args[0]
+    data = load_data()
+    if user_key not in data:
+        await update.message.reply_text("Участник с таким ID не найден.")
+        return
+
+    data[user_key]["paid"] = True
+    save_data(data)
+    lang = data[user_key].get("language", "ru")
+    confirmation = {
+        "ru": "✅ Оплата подтверждена! До встречи в «Разборе» 🤎",
+        "uz": "✅ To‘lov tasdiqlandi! «Разбор» uchrashuvida ko‘rishguncha 🤎",
+        "en": "✅ Payment confirmed! See you at Razbor 🤎",
+    }
+    try:
+        await context.bot.send_message(
+            chat_id=int(user_key),
+            text=confirmation.get(lang, confirmation["ru"]),
+        )
+        await update.message.reply_text("Оплата отмечена и участнику отправлено подтверждение.")
+    except Exception as exc:
+        await update.message.reply_text(
+            f"Оплата отмечена, но уведомление не отправлено: {exc}"
+        )
+
+
 def main():
     app = Application.builder().token(TOKEN).build()
 
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("stats", stats))
+    app.add_handler(CommandHandler("broadcast", broadcast))
+    app.add_handler(CommandHandler("meeting", meeting))
+    app.add_handler(CommandHandler("paid", paid))
+    app.add_handler(CallbackQueryHandler(rsvp_handler, pattern="^rsvp_yes$"))
+    app.add_handler(CallbackQueryHandler(paid_request_handler, pattern="^paid_request$"))
     app.add_handler(CallbackQueryHandler(button_handler))
 
     print('Бот «Разбор» запущен!')
