@@ -9,7 +9,9 @@ from telegram.ext import (
     Application,
     CommandHandler,
     CallbackQueryHandler,
+    MessageHandler,
     ContextTypes,
+    filters,
 )
 
 TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
@@ -604,42 +606,154 @@ async def meeting(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 async def paid_request_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Ask the participant to upload a payment receipt photo."""
     query = update.callback_query
     await query.answer()
     user_key = str(query.from_user.id)
     data = load_data()
+
     if user_key not in data:
         await query.answer("Сначала запусти бота через /start.", show_alert=True)
         return
 
     data[user_key]["payment_claimed"] = True
+    data[user_key]["receipt_status"] = "awaiting_receipt"
     save_data(data)
-    person = data[user_key]
-    name = query.from_user.full_name or "Без имени"
-    username = f" (@{query.from_user.username})" if query.from_user.username else ""
-    for admin_id in ADMIN_IDS:
-        try:
-            await context.bot.send_message(
-                chat_id=admin_id,
-                text=(
-                    "🔔 Участник сообщил об оплате.\n"
-                    f"Имя: {name}{username}\n"
-                    f"Telegram ID: {user_key}\n"
-                    "Проверь поступление денег. Для подтверждения отправь:\n"
-                    f"/paid {user_key}"
-                ),
-            )
-        except Exception as exc:
-            print(f"Не удалось уведомить администратора {admin_id}: {exc}")
+    context.user_data["awaiting_receipt"] = True
 
-    lang = person.get("language", "ru")
-    messages = {
-        "ru": "Спасибо! Я сообщила организатору. Оплата будет подтверждена после проверки поступления денег.",
-        "uz": "Rahmat! Tashkilotchiga xabar berdik. To‘lov pul kelib tushgani tekshirilgach tasdiqlanadi.",
-        "en": "Thank you! The organizer has been notified. Payment will be confirmed after the transfer is checked.",
+    lang = data[user_key].get("language", "ru")
+    prompts = {
+        "ru": "📷 Теперь отправь сюда скриншот или фото чека об оплате.\n\n"
+              "После получения чека мы проверим перевод и сообщим результат.",
+        "uz": "📷 Endi to‘lov chekini yoki skrinshotini shu yerga yuboring.\n\n"
+              "Chekni olgach, to‘lovni tekshirib, natijani xabar qilamiz.",
+        "en": "📷 Please send a screenshot or photo of your payment receipt here.\n\n"
+              "We will check the transfer and let you know.",
     }
     await query.edit_message_reply_markup(reply_markup=None)
-    await context.bot.send_message(chat_id=int(user_key), text=messages.get(lang, messages["ru"]))
+    await context.bot.send_message(
+        chat_id=query.from_user.id,
+        text=prompts.get(lang, prompts["ru"]),
+    )
+
+
+async def receipt_photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Forward receipt photos to the organizer with participant identity and review buttons."""
+    user = update.effective_user
+    user_key = str(user.id)
+
+    if not context.user_data.get("awaiting_receipt"):
+        await update.message.reply_text(
+            "Чтобы отправить чек, сначала нажми «Я оплатил(а)» в сообщении с реквизитами."
+        )
+        return
+
+    data = load_data()
+    if user_key not in data:
+        await update.message.reply_text("Сначала запусти бота через /start.")
+        return
+
+    photo = update.message.photo[-1]
+    data[user_key]["receipt_file_id"] = photo.file_id
+    data[user_key]["receipt_status"] = "pending_review"
+    data[user_key]["receipt_submitted_at"] = update.message.date.isoformat()
+    save_data(data)
+    context.user_data["awaiting_receipt"] = False
+
+    name = user.full_name or "Без имени"
+    username = f" (@{user.username})" if user.username else ""
+    review_keyboard = keyboard([
+        [
+            InlineKeyboardButton("✅ Подтвердить оплату", callback_data=f"receipt_approve:{user_key}"),
+            InlineKeyboardButton("❌ Отклонить", callback_data=f"receipt_reject:{user_key}"),
+        ]
+    ])
+
+    delivered = False
+    for admin_id in ADMIN_IDS:
+        try:
+            await context.bot.send_photo(
+                chat_id=admin_id,
+                photo=photo.file_id,
+                caption=(
+                    "🧾 Новый чек на проверку\n"
+                    f"Участник: {name}{username}\n"
+                    f"Telegram ID: {user_key}\n"
+                    "Проверь поступление денег в банковском приложении."
+                ),
+                reply_markup=review_keyboard,
+            )
+            delivered = True
+        except Exception as exc:
+            print(f"Не удалось отправить чек администратору {admin_id}: {exc}")
+
+    lang = data[user_key].get("language", "ru")
+    if delivered:
+        messages = {
+            "ru": "Спасибо! Чек отправлен организатору. Оплата будет подтверждена после проверки поступления денег.",
+            "uz": "Rahmat! Chek tashkilotchiga yuborildi. To‘lov pul kelib tushgani tekshirilgach tasdiqlanadi.",
+            "en": "Thank you! Your receipt was sent to the organizer. Payment will be confirmed after the transfer is checked.",
+        }
+    else:
+        messages = {
+            "ru": "Чек сохранён, но уведомление организатору не удалось отправить. Попробуй позже.",
+            "uz": "Chek saqlandi, ammo tashkilotchiga xabar yuborilmadi. Keyinroq urinib ko‘ring.",
+            "en": "Your receipt was saved, but the organizer could not be notified. Please try again later.",
+        }
+    await update.message.reply_text(messages.get(lang, messages["ru"]))
+
+
+async def receipt_review_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Organizer approves or rejects a submitted receipt."""
+    query = update.callback_query
+    await query.answer()
+
+    if query.from_user.id not in ADMIN_IDS:
+        await query.answer("Только организатор может проверять чеки.", show_alert=True)
+        return
+
+    action, user_key = query.data.split(":", 1)
+    data = load_data()
+    if user_key not in data:
+        await query.edit_message_caption(
+            caption=(query.message.caption or "") + "\n\n⚠️ Участник не найден."
+        )
+        return
+
+    lang = data[user_key].get("language", "ru")
+    if action == "receipt_approve":
+        data[user_key]["paid"] = True
+        data[user_key]["receipt_status"] = "approved"
+        confirmation = {
+            "ru": "✅ Оплата подтверждена! До встречи в «Разборе» 🤎",
+            "uz": "✅ To‘lov tasdiqlandi! «Разбор» uchrashuvida ko‘rishguncha 🤎",
+            "en": "✅ Payment confirmed! See you at Razbor 🤎",
+        }
+        result_text = "✅ ОПЛАТА ПОДТВЕРЖДЕНА"
+    else:
+        data[user_key]["paid"] = False
+        data[user_key]["receipt_status"] = "rejected"
+        confirmation = {
+            "ru": "Чек пока не удалось подтвердить. Проверь, пожалуйста, перевод и отправь корректный чек или свяжись с организатором.",
+            "uz": "Chekni hozircha tasdiqlab bo‘lmadi. Iltimos, o‘tkazmani tekshiring va to‘g‘ri chekni yuboring yoki tashkilotchi bilan bog‘laning.",
+            "en": "We couldn't confirm this receipt. Please check your transfer and send the correct receipt, or contact the organizer.",
+        }
+        result_text = "❌ ЧЕК ОТКЛОНЁН — ОЖИДАЕТСЯ УТОЧНЕНИЕ"
+
+    save_data(data)
+    try:
+        await context.bot.send_message(
+            chat_id=int(user_key),
+            text=confirmation.get(lang, confirmation["ru"]),
+        )
+    except Exception as exc:
+        print(f"Не удалось уведомить участника {user_key}: {exc}")
+
+    await query.edit_message_caption(
+        caption=(query.message.caption or "") + f"\n\n{result_text}",
+        reply_markup=None,
+    )
+
 
 async def paid(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Admin confirms payment: /paid TELEGRAM_ID"""
@@ -686,6 +800,8 @@ def main():
     app.add_handler(CommandHandler("paid", paid))
     app.add_handler(CallbackQueryHandler(rsvp_handler, pattern="^rsvp_yes$"))
     app.add_handler(CallbackQueryHandler(paid_request_handler, pattern="^paid_request$"))
+    app.add_handler(CallbackQueryHandler(receipt_review_handler, pattern="^receipt_(approve|reject):"))
+    app.add_handler(MessageHandler(filters.PHOTO, receipt_photo_handler))
     app.add_handler(CallbackQueryHandler(button_handler))
 
     print('Бот «Разбор» запущен!')
