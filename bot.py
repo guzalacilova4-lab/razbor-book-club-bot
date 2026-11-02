@@ -38,16 +38,10 @@ TEXTS = {
             "Выбери язык общения с ботом:"
         ),
         "reading": "На каком языке тебе комфортнее читать и обсуждать книги?",
-        "time": "🕒 Когда тебе удобно посещать встречи?\nМожно выбрать несколько вариантов.",
-        "days": "📅 В какие дни недели тебе удобно встречаться?\nМожно выбрать несколько вариантов.",
         "done": (
             "📚 Спасибо за ответы!\n\n"
-            "Мы формируем расписание книжного клуба «Разбор» "
-            "и пока собираем информацию об участниках.\n\n"
-            "Когда определим дату, время и место встречи, "
-            "мы отправим тебе уведомление.\n\n"
-            "А пока следи за новостями клуба и готовься "
-            "к интересным книжным дискуссиям! ❤️"
+            "Язык чтения сохранён! ❤️\n\n"
+            "Следи за новостями «Разбора» — скоро увидимся на встрече!"
         ),
         "choose": "Выбери вариант:",
         "saved": "Ответ сохранён!",
@@ -55,18 +49,13 @@ TEXTS = {
         "edit": "✏️ Изменить ответы",
         "channel": "📢 Telegram-канал",
         "reading_done": "Язык чтения",
-        "time_done": "Время",
-        "days_done": "Дни",
-        "any": "🔄 Любой день",
         "finish": "✅ Подтвердить выбор",
         "back": "⬅️ Назад",
-        "ask_time": "Выбери удобное время:",
-        "ask_days": "Выбери удобные дни:",
         "saved_again": "Твои ответы обновлены!",
         "select_one": "Пожалуйста, выбери хотя бы один вариант.",
         "admin": "Эта команда доступна только организатору.",
         "stats": "📊 Участников в анкете: {count}",
-        "rsvp_button": "✅ Я приду",
+        "rsvp_button": "✅ Подтвердить участие",
         "rsvp_saved": "Спасибо! Твоё участие отмечено. 🤎",
         "broadcast_usage": "Использование: /broadcast текст сообщения",
         "broadcast_done": "Рассылка завершена. Отправлено: {sent}, не удалось: {failed}.",
@@ -79,15 +68,10 @@ TEXTS = {
             "Bot tilini tanlang:"
         ),
         "reading": "Kitoblarni qaysi tilda o‘qish va muhokama qilish sizga qulay?",
-        "time": "🕒 Uchrashuvlarga qaysi vaqtda kelishingiz qulay?\nBir nechta variantni tanlashingiz mumkin.",
-        "days": "📅 Haftaning qaysi kunlari sizga qulay?\nBir nechta variantni tanlashingiz mumkin.",
         "done": (
             "📚 Javoblaringiz uchun rahmat!\n\n"
-            "«Разбор» kitob klubi uchrashuvlari jadvalini tuzmoqdamiz "
-            "va hozircha ishtirokchilar haqida ma’lumot yig‘moqdamiz.\n\n"
-            "Uchrashuv sanasi, vaqti va joyi aniqlangach, "
-            "sizga xabar yuboramiz.\n\n"
-            "Klub yangiliklarini kuzatib boring! ❤️"
+            "Kitob o‘qish tilingiz saqlandi! ❤️\n\n"
+            "«Razbor» yangiliklarini kuzatib boring — uchrashuvda ko‘rishamiz!"
         ),
         "choose": "Variantni tanlang:",
         "saved": "Javob saqlandi!",
@@ -95,18 +79,13 @@ TEXTS = {
         "edit": "✏️ Javoblarni o‘zgartirish",
         "channel": "📢 Telegram kanal",
         "reading_done": "O‘qish tili",
-        "time_done": "Vaqt",
-        "days_done": "Kunlar",
-        "any": "🔄 Istalgan kun",
         "finish": "✅ Tanlovni tasdiqlash",
         "back": "⬅️ Orqaga",
-        "ask_time": "Qulay vaqtni tanlang:",
-        "ask_days": "Qulay kunlarni tanlang:",
         "saved_again": "Javoblaringiz yangilandi!",
         "select_one": "Kamida bitta variantni tanlang.",
         "admin": "Bu buyruq faqat tashkilotchi uchun.",
         "stats": "📊 Anketani to‘ldirganlar: {count}",
-        "rsvp_button": "✅ Men qatnashaman",
+        "rsvp_button": "✅ Ishtirok etishni tasdiqlash",
         "rsvp_saved": "Rahmat! Ishtirokingiz belgilandi. 🤎",
         "broadcast_usage": "Foydalanish: /broadcast xabar matni",
         "broadcast_done": "Xabar yuborildi. Yetkazildi: {sent}, yuborilmadi: {failed}.",
@@ -119,15 +98,10 @@ TEXTS = {
             "Choose your bot language:"
         ),
         "reading": "Which language would you prefer to read and discuss books in?",
-        "time": "🕒 What times work for you?\nYou can select more than one option.",
-        "days": "📅 Which days of the week work for you?\nYou can select more than one option.",
         "done": (
             "📚 Thank you for your answers!\n\n"
-            "We are planning the Razbor Book Club schedule "
-            "and collecting participants' preferences.\n\n"
-            "We will notify you when the meeting date, time, "
-            "and location are confirmed.\n\n"
-            "Stay tuned for club updates! ❤️"
+            "Your reading language has been saved! ❤️\n\n"
+            "Follow Razbor updates — see you at a meeting!"
         ),
         "choose": "Choose an option:",
         "saved": "Your answer has been saved!",
@@ -135,18 +109,13 @@ TEXTS = {
         "edit": "✏️ Edit answers",
         "channel": "📢 Telegram channel",
         "reading_done": "Reading language",
-        "time_done": "Time",
-        "days_done": "Days",
-        "any": "🔄 Any day",
         "finish": "✅ Confirm selection",
         "back": "⬅️ Back",
-        "ask_time": "Choose convenient times:",
-        "ask_days": "Choose convenient days:",
         "saved_again": "Your answers have been updated!",
         "select_one": "Please select at least one option.",
         "admin": "This command is available only to the organizer.",
         "stats": "📊 Completed questionnaires: {count}",
-        "rsvp_button": "✅ I'll attend",
+        "rsvp_button": "✅ Confirm attendance",
         "rsvp_saved": "Thank you! Your attendance has been recorded. 🤎",
         "broadcast_usage": "Usage: /broadcast message text",
         "broadcast_done": "Broadcast finished. Sent: {sent}, failed: {failed}.",
@@ -158,17 +127,6 @@ READING_LANGS = {
     "uz": ["Rus tili", "O‘zbek tili", "Ingliz tili", "Farqi yo‘q"],
     "en": ["Russian", "Uzbek", "English", "No preference"],
 }
-
-TIMES = ["10:00–12:00", "14:00–17:00", "17:00–20:00"]
-DAYS = [
-    "Понедельник",
-    "Вторник",
-    "Среда",
-    "Четверг",
-    "Пятница",
-    "Суббота",
-    "Воскресенье",
-]
 
 def load_data():
     if not os.path.exists(DATA_FILE):
@@ -209,11 +167,19 @@ def language_keyboard():
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    get_user_data(user.id)
-    await update.message.reply_text(
-        TEXTS["ru"]["welcome"],
-        reply_markup=language_keyboard(),
-    )
+    person = get_user_data(user.id)
+    lang = person.get("language", "ru")
+    if lang not in TEXTS:
+        lang = "ru"
+    if person.get("completed"):
+        greetings = {
+            "ru": "С возвращением в «Разбор»! 🤎\nТвои ответы уже сохранены. Следи за объявлениями о встречах.",
+            "uz": "«Razbor»ga qaytganingizdan xursandmiz! 🤎\nJavoblaringiz saqlangan. Uchrashuvlar haqidagi xabarlarni kuzatib boring.",
+            "en": "Welcome back to Razbor! 🤎\nYour answers are already saved. Stay tuned for meeting announcements.",
+        }
+        await update.message.reply_text(greetings[lang])
+        return
+    await update.message.reply_text(TEXTS["ru"]["welcome"], reply_markup=language_keyboard())
 
 async def show_reading_language(query, user_id):
     data = load_data()
@@ -228,44 +194,6 @@ async def show_reading_language(query, user_id):
         reply_markup=keyboard(rows),
     )
 
-async def show_times(query, user_id):
-    data = load_data()
-    lang = data[str(user_id)]["language"]
-    selected = data[str(user_id)]["times"]
-    rows = []
-    for i, time in enumerate(TIMES):
-        mark = "✅ " if time in selected else ""
-        rows.append([
-            InlineKeyboardButton(mark + time, callback_data=f"time_{i}")
-        ])
-    rows.append([
-        InlineKeyboardButton(TEXTS[lang]["finish"], callback_data="time_done")
-    ])
-    await query.edit_message_text(
-        TEXTS[lang]["time"],
-        reply_markup=keyboard(rows),
-    )
-
-async def show_days(query, user_id):
-    data = load_data()
-    lang = data[str(user_id)]["language"]
-    selected = data[str(user_id)]["days"]
-    rows = []
-    for i, day in enumerate(DAYS):
-        mark = "✅ " if day in selected else ""
-        rows.append([
-            InlineKeyboardButton(mark + day, callback_data=f"day_{i}")
-        ])
-    rows.append([
-        InlineKeyboardButton(TEXTS[lang]["any"], callback_data="day_any")
-    ])
-    rows.append([
-        InlineKeyboardButton(TEXTS[lang]["finish"], callback_data="days_done")
-    ])
-    await query.edit_message_text(
-        TEXTS[lang]["days"],
-        reply_markup=keyboard(rows),
-    )
 
 async def show_menu(query, user_id):
     data = load_data()
@@ -305,130 +233,46 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lang = user["language"]
 
-    if action.startswith("read_"):
-        idx = int(action.split("_")[1])
-        user["reading_language"] = READING_LANGS[lang][idx]
-        save_data(data)
-        await show_times(query, user_id)
-        return
-
-    if action.startswith("time_") and action != "time_done":
-        idx = int(action.split("_")[1])
-        chosen = TIMES[idx]
-        if chosen in user["times"]:
-            user["times"].remove(chosen)
-        else:
-            user["times"].append(chosen)
-        save_data(data)
-        await show_times(query, user_id)
-        return
-
-    if action == "time_done":
-        if not user["times"]:
-            await query.answer(TEXTS[lang]["select_one"], show_alert=True)
-            return
-        save_data(data)
-        await show_days(query, user_id)
-        return
-
-    if action.startswith("day_") and action not in ("day_any", "days_done"):
-        idx = int(action.split("_")[1])
-        chosen = DAYS[idx]
-        if chosen in user["days"]:
-            user["days"].remove(chosen)
-        else:
-            user["days"].append(chosen)
-        save_data(data)
-        await show_days(query, user_id)
-        return
-
-    if action == "day_any":
-        user["days"] = ["Любой день"]
-        save_data(data)
-        await show_days(query, user_id)
-        return
-
-    if action == "days_done":
-        if not user["days"]:
-            await query.answer(TEXTS[lang]["select_one"], show_alert=True)
-            return
-        user["completed"] = True
-        save_data(data)
-        await show_menu(query, user_id)
-        return
-
     if action == "edit":
         user["completed"] = False
         save_data(data)
         await show_reading_language(query, user_id)
         return
 
+    if action.startswith("read_"):
+        idx = int(action.split("_")[1])
+        user["reading_language"] = READING_LANGS[lang][idx]
+        user["completed"] = True
+        save_data(data)
+        await show_menu(query, user_id)
+        return
+
+
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
-
     if user_id not in ADMIN_IDS:
-        await update.message.reply_text(
-            "Эта команда доступна только организатору."
-        )
+        await update.message.reply_text("Эта команда доступна только организатору.")
         return
 
     data = load_data()
-    participants = [
-        item for item in data.values()
-        if item.get("completed")
-    ]
-
-    total = len(participants)
-
-    reading_counts = {}
-    time_counts = {time: 0 for time in TIMES}
-    day_counts = {day: 0 for day in DAYS}
-    any_day_count = 0
-
+    participants = [p for p in data.values() if p.get("completed")]
+    languages = {}
     for person in participants:
-        language = person.get("reading_language") or "Не выбрано"
-        reading_counts[language] = reading_counts.get(language, 0) + 1
+        value = person.get("reading_language") or "Не выбрано"
+        languages[value] = languages.get(value, 0) + 1
 
-        for time in person.get("times", []):
-            if time in time_counts:
-                time_counts[time] += 1
-
-        for day in person.get("days", []):
-            if day == "Любой день":
-                any_day_count += 1
-            elif day in day_counts:
-                day_counts[day] += 1
-
-    message = [
+    lines = [
         "📊 СТАТИСТИКА «РАЗБОРА»",
+        f"👥 Заполнили анкету: {len(participants)}",
+        f"📅 Подтвердили участие: {sum(bool(p.get('meeting_rsvp')) for p in participants)}",
+        f"💳 Оплату подтвердили: {sum(bool(p.get('paid')) for p in participants)}",
+        f"🧾 Чеков ожидают проверки: {sum(p.get('receipt_status') == 'pending_review' for p in participants)}",
         "",
-        f"👥 Заполнили анкету: {total}",
-        f"📅 Подтвердили участие во встрече: {sum(1 for p in participants if p.get('meeting_rsvp'))}",
-        f"💳 Оплату подтвердили: {sum(1 for p in participants if p.get('paid'))}",
-        f"🔔 Сообщили об оплате: {sum(1 for p in participants if p.get('payment_claimed'))}",
-        "",
-        "📚 Язык чтения:"
+        "📚 Язык чтения:",
     ]
+    lines.extend(f"• {language} — {count}" for language, count in languages.items())
+    await update.message.reply_text("\n".join(lines))
 
-    if reading_counts:
-        for language, count in reading_counts.items():
-            message.append(f"• {language} — {count}")
-    else:
-        message.append("Пока нет ответов.")
-
-    message.extend(["", "🕒 Удобное время:"])
-
-    for time, count in time_counts.items():
-        message.append(f"• {time} — {count}")
-
-    message.extend(["", "📅 Удобные дни:"])
-
-    for day, count in day_counts.items():
-        message.append(f"• {day} — {count}")
-
-    message.append(f"• Любой день — {any_day_count}")
-
-    await update.message.reply_text("\n".join(message))
 async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Admin-only broadcast to users who completed the registration questionnaire.
     Usage: /broadcast Your announcement text
@@ -455,7 +299,7 @@ async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ]
 
     reply_markup = keyboard([
-        [InlineKeyboardButton("✅ Я приду / Men qatnashaman / I'll attend", callback_data="rsvp_yes")]
+        [InlineKeyboardButton("✅ Подтвердить участие / Ishtirok etishni tasdiqlash", callback_data="rsvp_yes")]
     ])
 
     sent = 0
@@ -507,34 +351,33 @@ async def rsvp_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 MEETING_TEXTS = {
     "ru": (
-        "📚 Первая встреча книжного клуба «Разбор»!\n\n"
-        "Обсуждаем «Скотный двор» Джорджа Оруэлла.\n\n"
-        "📅 31 октября, суббота\n"
-        "🕔 17:00–20:00\n"
-        "📍 Кафе Americano, Самарканд\n"
-        "🗺 ул. Амира Темура, 154\n"
-        "💳 Участие — 50 000 сум. Еда и напитки оплачиваются отдельно.\n\n"
-        "Чтобы продолжить запись, нажмите «Я приду»."
+        "📚 Следующая встреча книжного клуба «Разбор»!\n\n"
+        "Обсуждаем книгу Джорджа Оруэлла «Скотный двор».\n\n"
+        "📅 Суббота, 7 ноября\n"
+        "🕓 Начало в 16:00\n"
+        "📍 Самарканд, Sogdiana-A, микрорайон 108\n"
+        "💳 Участие — 50 000 сум.\n\n"
+        "Подтверди своё участие кнопкой ниже."
     ),
     "uz": (
-        "📚 «Разбор» kitob klubining ilk uchrashuvi!\n\n"
-        "Jorj Oruellning «Molxona» asarini muhokama qilamiz.\n\n"
-        "📅 31-oktabr, shanba\n"
-        "🕔 17:00–20:00\n"
-        "📍 Americano kafesi, Samarqand\n"
-        "🗺 Amir Temur ko‘chasi, 154-uy\n"
-        "💳 Ishtirok narxi — 50 000 so‘m. Taom va ichimliklar alohida to‘lanadi.\n\n"
-        "Yozilishni davom ettirish uchun «Men qatnashaman» tugmasini bosing."
+        "📚 «Razbor» kitob klubining navbatdagi uchrashuvi!\n\n"
+        "Uchrashuv to‘liq o‘zbek tilida bo‘lib o‘tadi va o‘zbek tilida "
+        "kitob o‘qib, muhokama qilishni istaganlar uchun mo‘ljallangan.\n\n"
+        "📖 Jorj Oruell — «Molxona»\n"
+        "📅 7-noyabr, shanba\n"
+        "🕑 Boshlanishi: 14:00\n"
+        "📍 Samarqand, Sogdiana-A, 108-mikrorayon\n"
+        "💳 Ishtirok narxi: 50 000 so‘m.\n\n"
+        "Ishtirokingizni tasdiqlash uchun quyidagi tugmani bosing."
     ),
     "en": (
-        "📚 The first Razbor Book Club meeting!\n\n"
-        "We will discuss George Orwell's Animal Farm.\n\n"
-        "📅 Saturday, 31 October\n"
-        "🕔 17:00–20:00\n"
-        "📍 Café Americano, Samarkand\n"
-        "🗺 154 Amir Temur Street\n"
-        "💳 Participation fee: 50,000 UZS. Food and drinks are paid separately.\n\n"
-        "Press “I'll attend” to continue your registration."
+        "📚 The next Razbor Book Club meeting!\n\n"
+        "We will discuss George Orwell’s Animal Farm.\n\n"
+        "📅 Saturday, 7 November\n"
+        "🕓 Starts at 16:00\n"
+        "📍 Samarkand, Sogdiana-A, microdistrict 108\n"
+        "💳 Participation fee: 50,000 UZS.\n\n"
+        "Confirm your attendance using the button below."
     ),
 }
 
@@ -583,13 +426,17 @@ async def meeting(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for user_key, person in data.items():
         if not person.get("completed"):
             continue
-        lang = person.get("language", "ru")
-        if lang not in MEETING_TEXTS:
+        reading = (person.get("reading_language") or "").lower()
+        if reading in ("узбекский", "o‘zbek tili", "uzbek", "uzbek tili"):
+            lang = "uz"
+        elif reading in ("английский", "ingliz tili", "english"):
+            lang = "en"
+        else:
             lang = "ru"
         label = {
-            "ru": "✅ Я приду",
-            "uz": "✅ Men qatnashaman",
-            "en": "✅ I'll attend",
+            "ru": "✅ Подтвердить участие",
+            "uz": "✅ Ishtirok etishni tasdiqlash",
+            "en": "✅ Confirm attendance",
         }[lang]
         try:
             await context.bot.send_message(
@@ -642,13 +489,14 @@ async def receipt_photo_handler(update: Update, context: ContextTypes.DEFAULT_TY
     user = update.effective_user
     user_key = str(user.id)
 
-    if not context.user_data.get("awaiting_receipt"):
+    data = load_data()
+    awaiting = context.user_data.get("awaiting_receipt") or data.get(user_key, {}).get("receipt_status") == "awaiting_receipt"
+    if not awaiting:
         await update.message.reply_text(
             "Чтобы отправить чек, сначала нажми «Я оплатил(а)» в сообщении с реквизитами."
         )
         return
 
-    data = load_data()
     if user_key not in data:
         await update.message.reply_text("Сначала запусти бота через /start.")
         return
@@ -755,39 +603,6 @@ async def receipt_review_handler(update: Update, context: ContextTypes.DEFAULT_T
     )
 
 
-async def paid(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Admin confirms payment: /paid TELEGRAM_ID"""
-    if update.effective_user.id not in ADMIN_IDS:
-        await update.message.reply_text("Эта команда доступна только организатору.")
-        return
-    if not context.args or not context.args[0].isdigit():
-        await update.message.reply_text("Формат: /paid Telegram_ID")
-        return
-
-    user_key = context.args[0]
-    data = load_data()
-    if user_key not in data:
-        await update.message.reply_text("Участник с таким ID не найден.")
-        return
-
-    data[user_key]["paid"] = True
-    save_data(data)
-    lang = data[user_key].get("language", "ru")
-    confirmation = {
-        "ru": "✅ Оплата подтверждена! До встречи в «Разборе» 🤎",
-        "uz": "✅ To‘lov tasdiqlandi! «Разбор» uchrashuvida ko‘rishguncha 🤎",
-        "en": "✅ Payment confirmed! See you at Razbor 🤎",
-    }
-    try:
-        await context.bot.send_message(
-            chat_id=int(user_key),
-            text=confirmation.get(lang, confirmation["ru"]),
-        )
-        await update.message.reply_text("Оплата отмечена и участнику отправлено подтверждение.")
-    except Exception as exc:
-        await update.message.reply_text(
-            f"Оплата отмечена, но уведомление не отправлено: {exc}"
-        )
 
 
 def main():
@@ -797,7 +612,6 @@ def main():
     app.add_handler(CommandHandler("stats", stats))
     app.add_handler(CommandHandler("broadcast", broadcast))
     app.add_handler(CommandHandler("meeting", meeting))
-    app.add_handler(CommandHandler("paid", paid))
     app.add_handler(CallbackQueryHandler(rsvp_handler, pattern="^rsvp_yes$"))
     app.add_handler(CallbackQueryHandler(paid_request_handler, pattern="^paid_request$"))
     app.add_handler(CallbackQueryHandler(receipt_review_handler, pattern="^receipt_(approve|reject):"))
