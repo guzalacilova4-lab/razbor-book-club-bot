@@ -20,7 +20,8 @@ DATA_FILE = "participants.json"
 # Реквизиты для оплаты участия во встрече
 PAYMENT_CARD = "9860080164026348"
 PAYMENT_RECIPIENT = "Гузаль Ачилова"
-MEETING_FEE = "50 000 сум"
+SINGLE_VISIT_FEE = "70 000 сум"
+MONTHLY_PASS_FEE = "180 000 сум"
 ADMIN_IDS = [5257228897]
 
 LANGUAGES = {
@@ -266,6 +267,8 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"👥 Заполнили анкету: {len(participants)}",
         f"📅 Подтвердили участие: {sum(bool(p.get('meeting_rsvp')) for p in participants)}",
         f"💳 Оплату подтвердили: {sum(bool(p.get('paid')) for p in participants)}",
+        f"🎟 Разовое посещение выбрали: {sum(p.get('participation_plan') == 'single' for p in participants)}",
+        f"📚 Месячный абонемент выбрали: {sum(p.get('participation_plan') == 'monthly' for p in participants)}",
         f"🧾 Чеков ожидают проверки: {sum(p.get('receipt_status') == 'pending_review' for p in participants)}",
         "",
         "📚 Язык чтения:",
@@ -322,96 +325,170 @@ async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def rsvp_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """After the participant confirms attendance, ask them to choose a payment format."""
     query = update.callback_query
     await query.answer()
 
     data = load_data()
     user_key = str(query.from_user.id)
-    if user_key not in data:
-        await query.answer("Сначала запусти бота через /start.", show_alert=True)
+    if user_key not in data or not data[user_key].get("completed"):
+        await query.answer("Сначала запусти бота через /start и заполни анкету.", show_alert=True)
         return
 
     data[user_key]["meeting_rsvp"] = True
     save_data(data)
     lang = data[user_key].get("language", "ru")
+    if lang not in TEXTS:
+        lang = "ru"
+
+    prompts = {
+        "ru": "Отлично! 🤎 Теперь выбери удобный формат участия:",
+        "uz": "Ajoyib! 🤎 Endi ishtirok turini tanlang:",
+        "en": "Great! 🤎 Now choose your participation option:",
+    }
+    labels = {
+        "ru": [("🎟 Разовое посещение — 70 000 сум", "choose_single"),
+               ("📚 Месячный абонемент — 180 000 сум", "choose_monthly")],
+        "uz": [("🎟 Bir martalik tashrif — 70 000 so‘m", "choose_single"),
+               ("📚 Oylik abonement — 180 000 so‘m", "choose_monthly")],
+        "en": [("🎟 Single visit — 70,000 UZS", "choose_single"),
+               ("📚 Monthly pass — 180,000 UZS", "choose_monthly")],
+    }
+    await query.edit_message_text(
+        prompts[lang],
+        reply_markup=keyboard([[InlineKeyboardButton(label, callback_data=action)] for label, action in labels[lang]])
+    )
+
+
+async def choose_format_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Save the chosen plan and show the corresponding payment details."""
+    query = update.callback_query
+    await query.answer()
+    user_key = str(query.from_user.id)
+    data = load_data()
+    if user_key not in data:
+        await query.answer("Сначала запусти бота через /start.", show_alert=True)
+        return
+
+    lang = data[user_key].get("language", "ru")
     if lang not in PAYMENT_TEXTS:
         lang = "ru"
-    paid_label = {
-        "ru": "💸 Я оплатил(а)",
-        "uz": "💸 To‘lov qildim",
-        "en": "💸 I've paid",
-    }[lang]
+
+    if query.data == "choose_single":
+        plan = "single"
+        amount = SINGLE_VISIT_FEE
+    else:
+        plan = "monthly"
+        amount = MONTHLY_PASS_FEE
+
+    data[user_key]["participation_plan"] = plan
+    data[user_key]["amount_due"] = amount
+    data[user_key]["paid"] = False
+    data[user_key]["payment_claimed"] = False
+    data[user_key]["receipt_status"] = None
+    save_data(data)
+
     await query.edit_message_text(
-        PAYMENT_TEXTS[lang],
-        reply_markup=keyboard([
-            [InlineKeyboardButton(paid_label, callback_data="paid_request")]
-        ]),
+        PAYMENT_TEXTS[lang][plan],
+        reply_markup=keyboard([[InlineKeyboardButton({
+            "ru": "💸 Я оплатил(а)",
+            "uz": "💸 To‘lov qildim",
+            "en": "💸 I've paid",
+        }[lang], callback_data="paid_request")]])
     )
 
 
 MEETING_TEXTS = {
     "ru": (
-        "📚 Следующая встреча книжного клуба «Разбор»!\n\n"
-        "Обсуждаем книгу Джорджа Оруэлла «Скотный двор».\n\n"
-        "📅 Суббота, 7 ноября\n"
+        "📚 Встречаемся в книжном клубе «Разбор»!\n\n"
+        "📅 14 ноября, суббота\n"
         "🕓 Начало в 16:00\n"
-        "📍 Самарканд, Sogdiana-A, микрорайон 108\n"
-        "💳 Участие — 50 000 сум.\n\n"
-        "Подтверди своё участие кнопкой ниже."
+        "📍 Самарканд, Согдиана-А, 108-й микрорайон\n"
+        "Ориентир: учебный центр Advanced.\n\n"
+        "Выбери формат участия после подтверждения: разовое посещение или месячный абонемент.\n"
+        "Нажми кнопку ниже, чтобы подтвердить, что планируешь прийти. 🤎"
     ),
     "uz": (
-        "📚 «Razbor» kitob klubining navbatdagi uchrashuvi!\n\n"
-        "Uchrashuv to‘liq o‘zbek tilida bo‘lib o‘tadi va o‘zbek tilida "
-        "kitob o‘qib, muhokama qilishni istaganlar uchun mo‘ljallangan.\n\n"
-        "📖 Jorj Oruell — «Molxona»\n"
-        "📅 7-noyabr, shanba\n"
-        "🕑 Boshlanishi: 14:00\n"
+        "📚 «Разбор» kitob klubida uchrashamiz!\n\n"
+        "📅 14-noyabr, shanba\n"
+        "🕓 Boshlanishi: 16:00\n"
         "📍 Samarqand, Sogdiana-A, 108-mikrorayon\n"
-        "💳 Ishtirok narxi: 50 000 so‘m.\n\n"
-        "Ishtirokingizni tasdiqlash uchun quyidagi tugmani bosing."
+        "Mo‘ljal: Advanced o‘quv markazi.\n\n"
+        "Tasdiqlaganingizdan so‘ng bir martalik tashrif yoki oylik abonementni tanlashingiz mumkin.\n"
+        "Kelishingizni tasdiqlash uchun quyidagi tugmani bosing. 🤎"
     ),
     "en": (
-        "📚 The next Razbor Book Club meeting!\n\n"
-        "We will discuss George Orwell’s Animal Farm.\n\n"
-        "📅 Saturday, 7 November\n"
+        "📚 Join the next Razbor Book Club meeting!\n\n"
+        "📅 Saturday, November 14\n"
         "🕓 Starts at 16:00\n"
         "📍 Samarkand, Sogdiana-A, microdistrict 108\n"
-        "💳 Participation fee: 50,000 UZS.\n\n"
-        "Confirm your attendance using the button below."
+        "Landmark: Advanced Learning Center.\n\n"
+        "After confirming, choose a single visit or a monthly pass.\n"
+        "Tap the button below to confirm your attendance. 🤎"
     ),
 }
 
 PAYMENT_TEXTS = {
-    "ru": (
-        "💳 Оплата участия во встрече «Разбор»\n\n"
-        f"Стоимость: {MEETING_FEE}\n"
-        "Банк: HUMO\n"
-        f"Получатель: {PAYMENT_RECIPIENT}\n"
-        f"Номер карты: {PAYMENT_CARD}\n\n"
-        "После перевода нажмите «Я оплатил(а)». "
-        "Мы проверим поступление денег и подтвердим оплату вручную.\n\n"
-        "☕ Еда и напитки оплачиваются отдельно."
-    ),
-    "uz": (
-        "💳 «Разбор» uchrashuvi uchun to‘lov\n\n"
-        f"Narxi: {MEETING_FEE}\n"
-        "Karta turi: HUMO\n"
-        f"Qabul qiluvchi: {PAYMENT_RECIPIENT}\n"
-        f"Karta raqami: {PAYMENT_CARD}\n\n"
-        "Pul o‘tkazganingizdan so‘ng «To‘lov qildim» tugmasini bosing. "
-        "To‘lovni tekshirib, qo‘lda tasdiqlaymiz.\n\n"
-        "☕ Taom va ichimliklar alohida to‘lanadi."
-    ),
-    "en": (
-        "💳 Payment for the Razbor meeting\n\n"
-        f"Fee: {MEETING_FEE}\n"
-        "Card type: HUMO\n"
-        f"Recipient: {PAYMENT_RECIPIENT}\n"
-        f"Card number: {PAYMENT_CARD}\n\n"
-        "After transferring the money, press “I've paid”. "
-        "We will check the transfer and confirm payment manually.\n\n"
-        "☕ Food and drinks are paid separately."
-    ),
+    "ru": {
+        "single": (
+            "💳 Разовое посещение «Разбора»\n\n"
+            f"Стоимость: {SINGLE_VISIT_FEE}\n"
+            "Банк: HUMO\n"
+            f"Получатель: {PAYMENT_RECIPIENT}\n"
+            f"Номер карты: {PAYMENT_CARD}\n\n"
+            "После перевода нажми «Я оплатил(а)» и отправь чек. Мы проверим оплату вручную."
+        ),
+        "monthly": (
+            "📚 Месячный абонемент «Разбора»\n\n"
+            f"Стоимость: {MONTHLY_PASS_FEE}\n"
+            "Абонемент включает 4 встречи в течение месяца — независимо от того, сколько разных книг мы будем обсуждать.\n\n"
+            "Если не получается прийти на встречу, её можно перенести на другую встречу этого месяца, если предупредить нас заранее. Твоё участие и деньги не сгорают.\n\n"
+            "Банк: HUMO\n"
+            f"Получатель: {PAYMENT_RECIPIENT}\n"
+            f"Номер карты: {PAYMENT_CARD}\n\n"
+            "После перевода нажми «Я оплатил(а)» и отправь чек. Мы проверим оплату вручную."
+        ),
+    },
+    "uz": {
+        "single": (
+            "💳 «Разбор» klubiga bir martalik tashrif\n\n"
+            f"Narxi: {SINGLE_VISIT_FEE}\n"
+            "Karta turi: HUMO\n"
+            f"Qabul qiluvchi: {PAYMENT_RECIPIENT}\n"
+            f"Karta raqami: {PAYMENT_CARD}\n\n"
+            "To‘lovdan so‘ng «To‘lov qildim» tugmasini bosing va chekni yuboring. To‘lovni qo‘lda tekshiramiz."
+        ),
+        "monthly": (
+            "📚 «Разбор» oylik abonementi\n\n"
+            f"Narxi: {MONTHLY_PASS_FEE}\n"
+            "Abonement bir oy davomida 4 ta uchrashuvni o‘z ichiga oladi — muhokama qilinadigan kitoblar sonidan qat’i nazar.\n\n"
+            "Agar uchrashuvga kela olmasangiz, oldindan ogohlantirgan holda uni shu oy ichidagi boshqa uchrashuvga ko‘chirishingiz mumkin. Ishtirokingiz va pulingiz kuyib ketmaydi.\n\n"
+            "Karta turi: HUMO\n"
+            f"Qabul qiluvchi: {PAYMENT_RECIPIENT}\n"
+            f"Karta raqami: {PAYMENT_CARD}\n\n"
+            "To‘lovdan so‘ng «To‘lov qildim» tugmasini bosing va chekni yuboring. To‘lovni qo‘lda tekshiramiz."
+        ),
+    },
+    "en": {
+        "single": (
+            "💳 Razbor single visit\n\n"
+            f"Price: {SINGLE_VISIT_FEE}\n"
+            "Bank: HUMO\n"
+            f"Recipient: {PAYMENT_RECIPIENT}\n"
+            f"Card number: {PAYMENT_CARD}\n\n"
+            "After transferring the payment, tap “I've paid” and send the receipt. We will verify it manually."
+        ),
+        "monthly": (
+            "📚 Razbor monthly pass\n\n"
+            f"Price: {MONTHLY_PASS_FEE}\n"
+            "The pass includes 4 meetings during the month, regardless of how many different books are discussed.\n\n"
+            "If you cannot attend a meeting, you may move it to another meeting in the same month by notifying us in advance. Your payment and place will not be forfeited.\n\n"
+            "Bank: HUMO\n"
+            f"Recipient: {PAYMENT_RECIPIENT}\n"
+            f"Card number: {PAYMENT_CARD}\n\n"
+            "After transferring the payment, tap “I've paid” and send the receipt. We will verify it manually."
+        ),
+    },
 }
 
 async def meeting(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -426,12 +503,8 @@ async def meeting(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for user_key, person in data.items():
         if not person.get("completed"):
             continue
-        reading = (person.get("reading_language") or "").lower()
-        if reading in ("узбекский", "o‘zbek tili", "uzbek", "uzbek tili"):
-            lang = "uz"
-        elif reading in ("английский", "ingliz tili", "english"):
-            lang = "en"
-        else:
+        lang = person.get("language", "ru")
+        if lang not in MEETING_TEXTS:
             lang = "ru"
         label = {
             "ru": "✅ Подтвердить участие",
@@ -613,6 +686,7 @@ def main():
     app.add_handler(CommandHandler("broadcast", broadcast))
     app.add_handler(CommandHandler("meeting", meeting))
     app.add_handler(CallbackQueryHandler(rsvp_handler, pattern="^rsvp_yes$"))
+    app.add_handler(CallbackQueryHandler(choose_format_handler, pattern="^choose_(single|monthly)$"))
     app.add_handler(CallbackQueryHandler(paid_request_handler, pattern="^paid_request$"))
     app.add_handler(CallbackQueryHandler(receipt_review_handler, pattern="^receipt_(approve|reject):"))
     app.add_handler(MessageHandler(filters.PHOTO, receipt_photo_handler))
