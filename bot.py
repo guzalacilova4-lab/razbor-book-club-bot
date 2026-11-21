@@ -400,33 +400,33 @@ async def choose_format_handler(update: Update, context: ContextTypes.DEFAULT_TY
 
 MEETING_TEXTS = {
     "ru": (
-        "📚 Встреча книжного клуба «Разбор»!\n\n"
+        "📚 Встречаемся в книжном клубе «Разбор»!\n\n"
         "📅 22 ноября, воскресенье\n"
-        "🕒 Начало в 15:00\n"
+        "🕑 Начало в 14:00\n"
         "📍 Самарканд, Согдиана-А, 108-й микрорайон\n"
         "Ориентир: учебный центр Advanced.\n\n"
-        "Сначала завершим чтение книг и проведём обсуждение: поделимся впечатлениями и мнениями.\n"
-        "А после нас ждёт киновечер! 🎬\n\n"
+        "Сначала завершим чтение книг и обсудим прочитанное, а затем устроим киновечер. 🎬\n"
+        "Угощение к встрече будет подготовлено.\n\n"
         "Нажми кнопку ниже, чтобы подтвердить, что планируешь прийти. 🤎"
     ),
     "uz": (
-        "📚 «Разбор» kitob klubining uchrashuvi!\n\n"
+        "📚 «Разбор» kitob klubida uchrashamiz!\n\n"
         "📅 22-noyabr, yakshanba\n"
-        "🕒 Boshlanishi: 15:00\n"
+        "🕑 Boshlanishi: 14:00\n"
         "📍 Samarqand, Sogdiana-A, 108-mikrorayon\n"
         "Mo‘ljal: Advanced o‘quv markazi.\n\n"
-        "Avval kitoblarni o‘qishni yakunlab, taassurot va fikrlarimiz bilan o‘rtoqlashamiz.\n"
-        "Shundan so‘ng bizni kino kechasi kutmoqda! 🎬\n\n"
+        "Avval kitoblarni yakunlab, o‘qilganlarini muhokama qilamiz, so‘ng kino kechasi bo‘ladi. 🎬\n"
+        "Uchrashuv uchun yeguliklar tayyorlanadi.\n\n"
         "Kelishingizni tasdiqlash uchun quyidagi tugmani bosing. 🤎"
     ),
     "en": (
-        "📚 Razbor Book Club meeting!\n\n"
+        "📚 Join the next Razbor Book Club meeting!\n\n"
         "📅 Sunday, November 22\n"
-        "🕒 Starts at 15:00\n"
+        "🕑 Starts at 14:00\n"
         "📍 Samarkand, Sogdiana-A, microdistrict 108\n"
         "Landmark: Advanced Learning Center.\n\n"
-        "First, we'll finish our books and discuss them, sharing our thoughts and impressions.\n"
-        "After that, it's movie night! 🎬\n\n"
+        "We will first finish our books and discuss what we have read, followed by a movie night. 🎬\n"
+        "Refreshments will be provided.\n\n"
         "Tap the button below to confirm your attendance. 🤎"
     ),
 }
