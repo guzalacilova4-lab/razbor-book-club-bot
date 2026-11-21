@@ -18,7 +18,7 @@ TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 DATA_FILE = "participants.json"
 
 # Реквизиты для оплаты участия во встрече
-PAYMENT_CARD = "9860080164026348"
+PAYMENT_CARD = "9860100126256138"
 PAYMENT_RECIPIENT = "Гузаль Ачилова"
 SINGLE_VISIT_FEE = "70 000 сум"
 MONTHLY_PASS_FEE = "180 000 сум"
@@ -400,30 +400,33 @@ async def choose_format_handler(update: Update, context: ContextTypes.DEFAULT_TY
 
 MEETING_TEXTS = {
     "ru": (
-        "📚 Встречаемся в книжном клубе «Разбор»!\n\n"
-        "📅 14 ноября, суббота\n"
-        "🕓 Начало в 16:00\n"
+        "📚 Встреча книжного клуба «Разбор»!\n\n"
+        "📅 22 ноября, воскресенье\n"
+        "🕒 Начало в 15:00\n"
         "📍 Самарканд, Согдиана-А, 108-й микрорайон\n"
         "Ориентир: учебный центр Advanced.\n\n"
-        "Выбери формат участия после подтверждения: разовое посещение или месячный абонемент.\n"
+        "Сначала завершим чтение книг и проведём обсуждение: поделимся впечатлениями и мнениями.\n"
+        "А после нас ждёт киновечер! 🎬\n\n"
         "Нажми кнопку ниже, чтобы подтвердить, что планируешь прийти. 🤎"
     ),
     "uz": (
-        "📚 «Разбор» kitob klubida uchrashamiz!\n\n"
-        "📅 14-noyabr, shanba\n"
-        "🕓 Boshlanishi: 16:00\n"
+        "📚 «Разбор» kitob klubining uchrashuvi!\n\n"
+        "📅 22-noyabr, yakshanba\n"
+        "🕒 Boshlanishi: 15:00\n"
         "📍 Samarqand, Sogdiana-A, 108-mikrorayon\n"
         "Mo‘ljal: Advanced o‘quv markazi.\n\n"
-        "Tasdiqlaganingizdan so‘ng bir martalik tashrif yoki oylik abonementni tanlashingiz mumkin.\n"
+        "Avval kitoblarni o‘qishni yakunlab, taassurot va fikrlarimiz bilan o‘rtoqlashamiz.\n"
+        "Shundan so‘ng bizni kino kechasi kutmoqda! 🎬\n\n"
         "Kelishingizni tasdiqlash uchun quyidagi tugmani bosing. 🤎"
     ),
     "en": (
-        "📚 Join the next Razbor Book Club meeting!\n\n"
-        "📅 Saturday, November 14\n"
-        "🕓 Starts at 16:00\n"
+        "📚 Razbor Book Club meeting!\n\n"
+        "📅 Sunday, November 22\n"
+        "🕒 Starts at 15:00\n"
         "📍 Samarkand, Sogdiana-A, microdistrict 108\n"
         "Landmark: Advanced Learning Center.\n\n"
-        "After confirming, choose a single visit or a monthly pass.\n"
+        "First, we'll finish our books and discuss them, sharing our thoughts and impressions.\n"
+        "After that, it's movie night! 🎬\n\n"
         "Tap the button below to confirm your attendance. 🤎"
     ),
 }
