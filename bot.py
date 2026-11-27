@@ -18,7 +18,7 @@ TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 DATA_FILE = "participants.json"
 
 # Реквизиты для оплаты участия во встрече
-PAYMENT_CARD = "9860100126256138"
+PAYMENT_CARD = "9860080164026348"
 PAYMENT_RECIPIENT = "Гузаль Ачилова"
 SINGLE_VISIT_FEE = "70 000 сум"
 MONTHLY_PASS_FEE = "180 000 сум"
@@ -401,32 +401,29 @@ async def choose_format_handler(update: Update, context: ContextTypes.DEFAULT_TY
 MEETING_TEXTS = {
     "ru": (
         "📚 Встречаемся в книжном клубе «Разбор»!\n\n"
-        "📅 22 ноября, воскресенье\n"
-        "🕑 Начало в 14:00\n"
+        "📅 28 ноября, суббота\n"
+        "🕓 Начало в 16:00\n"
         "📍 Самарканд, Согдиана-А, 108-й микрорайон\n"
         "Ориентир: учебный центр Advanced.\n\n"
-        "Сначала завершим чтение книг и обсудим прочитанное, а затем устроим киновечер. 🎬\n"
-        "Угощение к встрече будет подготовлено.\n\n"
+        "Выбери формат участия после подтверждения: разовое посещение или месячный абонемент.\n"
         "Нажми кнопку ниже, чтобы подтвердить, что планируешь прийти. 🤎"
     ),
     "uz": (
         "📚 «Разбор» kitob klubida uchrashamiz!\n\n"
-        "📅 22-noyabr, yakshanba\n"
-        "🕑 Boshlanishi: 14:00\n"
+        "📅 28-noyabr, shanba\n"
+        "🕓 Boshlanishi: 16:00\n"
         "📍 Samarqand, Sogdiana-A, 108-mikrorayon\n"
         "Mo‘ljal: Advanced o‘quv markazi.\n\n"
-        "Avval kitoblarni yakunlab, o‘qilganlarini muhokama qilamiz, so‘ng kino kechasi bo‘ladi. 🎬\n"
-        "Uchrashuv uchun yeguliklar tayyorlanadi.\n\n"
+        "Tasdiqlaganingizdan so‘ng bir martalik tashrif yoki oylik abonementni tanlashingiz mumkin.\n"
         "Kelishingizni tasdiqlash uchun quyidagi tugmani bosing. 🤎"
     ),
     "en": (
         "📚 Join the next Razbor Book Club meeting!\n\n"
-        "📅 Sunday, November 22\n"
-        "🕑 Starts at 14:00\n"
+        "📅 Saturday, November 28\n"
+        "🕓 Starts at 16:00\n"
         "📍 Samarkand, Sogdiana-A, microdistrict 108\n"
         "Landmark: Advanced Learning Center.\n\n"
-        "We will first finish our books and discuss what we have read, followed by a movie night. 🎬\n"
-        "Refreshments will be provided.\n\n"
+        "After confirming, choose a single visit or a monthly pass.\n"
         "Tap the button below to confirm your attendance. 🤎"
     ),
 }
