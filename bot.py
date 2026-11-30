@@ -265,14 +265,19 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lines = [
         "📊 СТАТИСТИКА «РАЗБОРА»",
         f"👥 Заполнили анкету: {len(participants)}",
-        f"📅 Подтвердили участие: {sum(bool(p.get('meeting_rsvp')) for p in participants)}",
-        f"💳 Оплату подтвердили: {sum(bool(p.get('paid')) for p in participants)}",
-        f"🎟 Разовое посещение выбрали: {sum(p.get('participation_plan') == 'single' for p in participants)}",
-        f"📚 Месячный абонемент выбрали: {sum(p.get('participation_plan') == 'monthly' for p in participants)}",
-        f"🧾 Чеков ожидают проверки: {sum(p.get('receipt_status') == 'pending_review' for p in participants)}",
+        f"📖 Уже начали читать: {sum(p.get('reading_started') is True for p in participants)}",
+        f"📖 Ещё не начали: {sum(p.get('reading_started') is False for p in participants)}",
+        f"🙋 Придут на встречу: {sum(p.get('meeting_rsvp') is True for p in participants)}",
+        f"🙅 Не придут: {sum(p.get('meeting_rsvp') is False for p in participants)}",
         "",
-        "📚 Язык чтения:",
+        "🌐 Язык бота:",
     ]
+    bot_languages = {}
+    for person in participants:
+        value = person.get("language", "ru")
+        bot_languages[value] = bot_languages.get(value, 0) + 1
+    lines.extend(f"• {LANGUAGES.get(language, language)} — {count}" for language, count in bot_languages.items())
+    lines += ["", "📚 Язык чтения:"]
     lines.extend(f"• {language} — {count}" for language, count in languages.items())
     await update.message.reply_text("\n".join(lines))
 
@@ -491,10 +496,67 @@ PAYMENT_TEXTS = {
     },
 }
 
+MEETING_ANNOUNCEMENT = {
+    "ru": (
+        "📚 Новое чтение в книжном клубе «Разбор»!\n\n"
+        "С 30 ноября по 5 декабря читаем роман Ф. М. Достоевского «Униженные и оскорблённые».\n\n"
+        "🤎 Встречаемся 5 декабря, в субботу, в 16:00.\n"
+        "📍 Самарканд, Согдиана-А, 108-й микрорайон, ориентир — учебный центр Advanced.\n\n"
+        "Участие пока без оплаты — сейчас просто хотим узнать, кто с нами!\n\n"
+        "Ты уже начал(а) читать книгу?"
+    ),
+    "uz": (
+        "📚 «Разбор» kitob klubida yangi mutolaa!\n\n"
+        "30-noyabrdan 5-dekabrgacha F. M. Dostoyevskiyning «Xo‘rlanganlar va haqoratlanganlar» romanini o‘qiymiz.\n\n"
+        "🤎 5-dekabr, shanba kuni soat 16:00 da uchrashamiz.\n"
+        "📍 Samarqand, Sogdiana-A, 108-mikrorayon, mo‘ljal — Advanced o‘quv markazi.\n\n"
+        "Hozircha ishtirok bepul — hozircha faqat kimlar biz bilan ekanini bilmoqchimiz!\n\n"
+        "Kitobni o‘qishni boshladingizmi?"
+    ),
+    "en": (
+        "📚 A new reading selection from Razbor Book Club!\n\n"
+        "From November 30 to December 5, we’re reading Fyodor Dostoevsky’s *The Insulted and Injured* (also published as *Humiliated and Insulted*).\n\n"
+        "🤎 Our meetup is Saturday, December 5, at 16:00.\n"
+        "📍 Samarkand, Sogdiana-A, microdistrict 108, near the Advanced Learning Center.\n\n"
+        "There is no payment for now — we just want to know who is joining us!\n\n"
+        "Have you started reading the book?"
+    ),
+}
+
+READING_QUESTION_BUTTONS = {
+    "ru": [("📖 Да, уже читаю", "reading_yes"), ("⏳ Ещё нет", "reading_no")],
+    "uz": [("📖 Ha, o‘qishni boshladim", "reading_yes"), ("⏳ Hali yo‘q", "reading_no")],
+    "en": [("📖 Yes, I’ve started", "reading_yes"), ("⏳ Not yet", "reading_no")],
+}
+
+ATTENDANCE_QUESTIONS = {
+    "ru": "Спасибо за ответ! 🤎\n\nПланируешь прийти на встречу 5 декабря в 16:00?",
+    "uz": "Javobingiz uchun rahmat! 🤎\n\n5-dekabr kuni soat 16:00 dagi uchrashuvga kelasizmi?",
+    "en": "Thanks for letting us know! 🤎\n\nAre you planning to join us on December 5 at 16:00?",
+}
+ATTENDANCE_BUTTONS = {
+    "ru": [("✅ Да, буду", "attendance_yes"), ("❌ Не получится", "attendance_no")],
+    "uz": [("✅ Ha, kelaman", "attendance_yes"), ("❌ Afsuski, yo‘q", "attendance_no")],
+    "en": [("✅ Yes, I’ll be there", "attendance_yes"), ("❌ I can’t make it", "attendance_no")],
+}
+FINAL_ANSWERS = {
+    "ru": {
+        "yes": "Отлично, будем ждать тебя! 🤎\nДо встречи в «Разборе»!",
+        "no": "Спасибо, что ответил(а)! 🤎 Будем рады видеть тебя на следующих встречах «Разбора».",
+    },
+    "uz": {
+        "yes": "Ajoyib, sizni kutamiz! 🤎\n«Разбор» uchrashuvida ko‘rishguncha!",
+        "no": "Javob berganingiz uchun rahmat! 🤎 Sizni «Разбор»ning keyingi uchrashuvlarida kutamiz.",
+    },
+    "en": {
+        "yes": "Wonderful, we’ll be expecting you! 🤎\nSee you at Razbor!",
+        "no": "Thanks for letting us know! 🤎 We’d love to see you at a future Razbor meeting.",
+    },
+}
+
 async def meeting(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Send the fixed meeting announcement in each participant's selected bot language."""
-    user_id = update.effective_user.id
-    if user_id not in ADMIN_IDS:
+    """Admin command: announce the reading and ask both questions in each user's bot language."""
+    if update.effective_user.id not in ADMIN_IDS:
         await update.message.reply_text("Эта команда доступна только организатору.")
         return
 
@@ -504,26 +566,69 @@ async def meeting(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not person.get("completed"):
             continue
         lang = person.get("language", "ru")
-        if lang not in MEETING_TEXTS:
+        if lang not in MEETING_ANNOUNCEMENT:
             lang = "ru"
-        label = {
-            "ru": "✅ Подтвердить участие",
-            "uz": "✅ Ishtirok etishni tasdiqlash",
-            "en": "✅ Confirm attendance",
-        }[lang]
         try:
             await context.bot.send_message(
                 chat_id=int(user_key),
-                text=MEETING_TEXTS[lang],
-                reply_markup=keyboard([[InlineKeyboardButton(label, callback_data="rsvp_yes")]]),
+                text=MEETING_ANNOUNCEMENT[lang],
+                reply_markup=keyboard([
+                    [InlineKeyboardButton(label, callback_data=callback)]
+                    for label, callback in READING_QUESTION_BUTTONS[lang]
+                ]),
             )
             sent += 1
         except Exception as exc:
             print(f"Не удалось отправить объявление пользователю {user_key}: {exc}")
             failed += 1
+
     await update.message.reply_text(
-        f"Объявление отправлено: {sent}. Не удалось отправить: {failed}."
+        f"Рассылка завершена.\nОтправлено: {sent}. Не удалось: {failed}."
     )
+
+
+async def reading_progress_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Save whether the participant has started the book and ask about attendance."""
+    query = update.callback_query
+    user_key = str(query.from_user.id)
+    data = load_data()
+    if user_key not in data or not data[user_key].get("completed"):
+        await query.answer("Сначала запусти бота через /start.", show_alert=True)
+        return
+    await query.answer()
+
+    data[user_key]["reading_started"] = query.data == "reading_yes"
+    save_data(data)
+    lang = data[user_key].get("language", "ru")
+    if lang not in ATTENDANCE_QUESTIONS:
+        lang = "ru"
+    await query.edit_message_text(
+        ATTENDANCE_QUESTIONS[lang],
+        reply_markup=keyboard([
+            [InlineKeyboardButton(label, callback_data=callback)]
+            for label, callback in ATTENDANCE_BUTTONS[lang]
+        ]),
+    )
+
+
+async def attendance_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Save the RSVP and send a final confirmation; no payment step is shown."""
+    query = update.callback_query
+    user_key = str(query.from_user.id)
+    data = load_data()
+    if user_key not in data or not data[user_key].get("completed"):
+        await query.answer("Сначала запусти бота через /start.", show_alert=True)
+        return
+    await query.answer()
+
+    will_attend = query.data == "attendance_yes"
+    data[user_key]["meeting_rsvp"] = will_attend
+    data[user_key]["meeting_rsvp_at"] = query.message.date.isoformat() if query.message and query.message.date else None
+    save_data(data)
+    lang = data[user_key].get("language", "ru")
+    if lang not in FINAL_ANSWERS:
+        lang = "ru"
+    await query.edit_message_text(FINAL_ANSWERS[lang]["yes" if will_attend else "no"])
 
 async def paid_request_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Ask the participant to upload a payment receipt photo."""
@@ -685,6 +790,8 @@ def main():
     app.add_handler(CommandHandler("stats", stats))
     app.add_handler(CommandHandler("broadcast", broadcast))
     app.add_handler(CommandHandler("meeting", meeting))
+    app.add_handler(CallbackQueryHandler(reading_progress_handler, pattern="^reading_(yes|no)$"))
+    app.add_handler(CallbackQueryHandler(attendance_handler, pattern="^attendance_(yes|no)$"))
     app.add_handler(CallbackQueryHandler(rsvp_handler, pattern="^rsvp_yes$"))
     app.add_handler(CallbackQueryHandler(choose_format_handler, pattern="^choose_(single|monthly)$"))
     app.add_handler(CallbackQueryHandler(paid_request_handler, pattern="^paid_request$"))
