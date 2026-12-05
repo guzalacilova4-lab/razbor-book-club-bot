@@ -498,28 +498,25 @@ PAYMENT_TEXTS = {
 
 MEETING_ANNOUNCEMENT = {
     "ru": (
-        "📚 Новое чтение в книжном клубе «Разбор»!\n\n"
-        "С 30 ноября по 5 декабря читаем роман Ф. М. Достоевского «Униженные и оскорблённые».\n\n"
-        "🤎 Встречаемся 5 декабря, в субботу, в 16:00.\n"
-        "📍 Самарканд, Согдиана-А, 108-й микрорайон, ориентир — учебный центр Advanced.\n\n"
-        "Участие пока без оплаты — сейчас просто хотим узнать, кто с нами!\n\n"
-        "Ты уже начал(а) читать книгу?"
+        "🤎 Напоминаем: сегодня встречаемся в книжном клубе «Разбор»!\\n\\n"
+        "📖 Обсуждаем роман Ф. М. Достоевского «Униженные и оскорблённые».\\n"
+        "🕓 Начало в 16:00.\\n"
+        "📍 Самарканд, Согдиана-А, 108-й микрорайон, ориентир — учебный центр Advanced.\\n\\n"
+        "Пожалуйста, подтверди, получится ли у тебя сегодня прийти?"
     ),
     "uz": (
-        "📚 «Разбор» kitob klubida yangi mutolaa!\n\n"
-        "30-noyabrdan 5-dekabrgacha F. M. Dostoyevskiyning «Xo‘rlanganlar va haqoratlanganlar» romanini o‘qiymiz.\n\n"
-        "🤎 5-dekabr, shanba kuni soat 16:00 da uchrashamiz.\n"
-        "📍 Samarqand, Sogdiana-A, 108-mikrorayon, mo‘ljal — Advanced o‘quv markazi.\n\n"
-        "Hozircha ishtirok bepul — hozircha faqat kimlar biz bilan ekanini bilmoqchimiz!\n\n"
-        "Kitobni o‘qishni boshladingizmi?"
+        "🤎 Eslatib o‘tamiz: bugun «Разбор» kitob klubida uchrashamiz!\\n\\n"
+        "📖 F. M. Dostoyevskiyning «Xo‘rlanganlar va haqoratlanganlar» romanini muhokama qilamiz.\\n"
+        "🕓 Boshlanishi: 16:00.\\n"
+        "📍 Samarqand, Sogdiana-A, 108-mikrorayon, mo‘ljal — Advanced o‘quv markazi.\\n\\n"
+        "Iltimos, bugun kela olishingizni tasdiqlang."
     ),
     "en": (
-        "📚 A new reading selection from Razbor Book Club!\n\n"
-        "From November 30 to December 5, we’re reading Fyodor Dostoevsky’s *The Insulted and Injured* (also published as *Humiliated and Insulted*).\n\n"
-        "🤎 Our meetup is Saturday, December 5, at 16:00.\n"
-        "📍 Samarkand, Sogdiana-A, microdistrict 108, near the Advanced Learning Center.\n\n"
-        "There is no payment for now — we just want to know who is joining us!\n\n"
-        "Have you started reading the book?"
+        "🤎 A reminder: our Razbor Book Club meeting is today!\\n\\n"
+        "📖 We’ll discuss Fyodor Dostoevsky’s *The Insulted and Injured*.\\n"
+        "🕓 We start at 16:00.\\n"
+        "📍 Samarkand, Sogdiana-A, microdistrict 108, near the Advanced Learning Center.\\n\\n"
+        "Please confirm whether you’ll be able to join us today."
     ),
 }
 
@@ -555,7 +552,7 @@ FINAL_ANSWERS = {
 }
 
 async def meeting(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Admin command: announce the reading and ask both questions in each user's bot language."""
+    """Admin command: send today's meeting reminder and collect attendance in each user's language."""
     if update.effective_user.id not in ADMIN_IDS:
         await update.message.reply_text("Эта команда доступна только организатору.")
         return
@@ -574,18 +571,17 @@ async def meeting(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 text=MEETING_ANNOUNCEMENT[lang],
                 reply_markup=keyboard([
                     [InlineKeyboardButton(label, callback_data=callback)]
-                    for label, callback in READING_QUESTION_BUTTONS[lang]
+                    for label, callback in ATTENDANCE_BUTTONS[lang]
                 ]),
             )
             sent += 1
         except Exception as exc:
-            print(f"Не удалось отправить объявление пользователю {user_key}: {exc}")
+            print(f"Не удалось отправить напоминание пользователю {user_key}: {exc}")
             failed += 1
 
     await update.message.reply_text(
-        f"Рассылка завершена.\nОтправлено: {sent}. Не удалось: {failed}."
+        f"Напоминание отправлено: {sent}. Не удалось отправить: {failed}."
     )
-
 
 async def reading_progress_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Save whether the participant has started the book and ask about attendance."""
@@ -612,7 +608,7 @@ async def reading_progress_handler(update: Update, context: ContextTypes.DEFAULT
 
 
 async def attendance_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Save the RSVP and send a final confirmation; no payment step is shown."""
+    """Save attendance; if yes, continue to the existing payment-plan selection."""
     query = update.callback_query
     user_key = str(query.from_user.id)
     data = load_data()
@@ -625,10 +621,35 @@ async def attendance_handler(update: Update, context: ContextTypes.DEFAULT_TYPE)
     data[user_key]["meeting_rsvp"] = will_attend
     data[user_key]["meeting_rsvp_at"] = query.message.date.isoformat() if query.message and query.message.date else None
     save_data(data)
+
     lang = data[user_key].get("language", "ru")
     if lang not in FINAL_ANSWERS:
         lang = "ru"
-    await query.edit_message_text(FINAL_ANSWERS[lang]["yes" if will_attend else "no"])
+
+    if not will_attend:
+        await query.edit_message_text(FINAL_ANSWERS[lang]["no"])
+        return
+
+    prompts = {
+        "ru": "Отлично! 🤎 Выбери формат участия:",
+        "uz": "Ajoyib! 🤎 Ishtirok turini tanlang:",
+        "en": "Wonderful! 🤎 Choose your participation option:",
+    }
+    labels = {
+        "ru": [("🎟 Разовое посещение — 70 000 сум", "choose_single"),
+               ("📚 Месячный абонемент — 180 000 сум", "choose_monthly")],
+        "uz": [("🎟 Bir martalik tashrif — 70 000 so‘m", "choose_single"),
+               ("📚 Oylik abonement — 180 000 so‘m", "choose_monthly")],
+        "en": [("🎟 Single visit — 70,000 UZS", "choose_single"),
+               ("📚 Monthly pass — 180,000 UZS", "choose_monthly")],
+    }
+    await query.edit_message_text(
+        prompts[lang],
+        reply_markup=keyboard([
+            [InlineKeyboardButton(label, callback_data=callback)]
+            for label, callback in labels[lang]
+        ]),
+    )
 
 async def paid_request_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Ask the participant to upload a payment receipt photo."""
