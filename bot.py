@@ -9,14 +9,13 @@ TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 DATA_FILE = "participants.json"
 ADMIN_IDS = [5257228897]
 
-# Kitoblar ro‘yxati — 19-noyabrdagi ovoz berish postidagi kitoblar.
+# Kitoblar ro‘yxati — Guzal yuborgan o‘zbek guruhi uchun tasdiqlangan variantlar.
 BOOKS = [
-    "F. M. Dostoyevskiy — Xo‘rlanganlar va haqoratlanganlar",
-    "Agata Kristi — Sharq ekspressidagi qotillik",
-    "Jek London — Martin Iden",
-    "Rebekka Yarros — To‘rtinchi qanot",
-    "Death Note — 1-jild",
-    "Toshikazu Kavaguçi — Qahva sovumaguncha",
+    "Qo‘rqma — Javlon Jovliyev",
+    "Qo‘zichoqlar sukunati — Tomas Xarris",
+    "Ishqqa oid 40 qoida — Elif Shafaq",
+    "O‘tkan kunlar — Abdulla Qodiriy",
+    "Odam bo‘lish qiyin — O‘lmas Umarbekov",
 ]
 
 DAYS = [
@@ -172,6 +171,8 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not person.get("poll_started") and not person.get("poll_completed"):
             person["poll_started"] = True
             person["poll_step"] = "day"
+            for field in ("preferred_day", "preferred_time", "preferred_book", "attendance_intention", "payment_preference"):
+                person.pop(field, None)
             save_data(data)
             await query.edit_message_text(WELCOME_UZ)
             await context.bot.send_message(
@@ -358,11 +359,109 @@ async def poll_results(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text("\n".join(lines))
 
+
+async def test_uz(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Send a private, admin-only Uzbek poll preview without changing participants.json."""
+    if update.effective_user.id not in ADMIN_IDS:
+        await update.message.reply_text("Bu buyruq faqat tashkilotchi uchun.")
+        return
+
+    context.user_data["test_poll"] = {}
+    await update.message.reply_text(
+        "🧪 TEST REJIMI — bu javoblar asosiy ishtirokchilar ro‘yxatiga saqlanmaydi.\n\n"
+        + WELCOME_UZ
+        + "\n\n📅 Sizga haftaning qaysi kuni qulay?",
+        reply_markup=kb([
+            [InlineKeyboardButton(day, callback_data=f"test_day_{key}")]
+            for day, key in DAYS
+        ])
+    )
+
+async def test_poll_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Private test flow; answers stay only in the admin's temporary bot session."""
+    query = update.callback_query
+    await query.answer()
+    if query.from_user.id not in ADMIN_IDS:
+        return
+
+    answers = context.user_data.setdefault("test_poll", {})
+    action = query.data
+
+    if action.startswith("test_day_"):
+        key = action.rsplit("_", 1)[1]
+        day = next((label for label, value in DAYS if value == key), None)
+        if not day:
+            return
+        answers["day"] = day
+        await query.edit_message_text(
+            "🕒 Uchrashuv uchun qaysi vaqt sizga qulay?",
+            reply_markup=kb([
+                [InlineKeyboardButton(t, callback_data=f"test_time_{i}")]
+                for i, t in enumerate(TIMES)
+            ])
+        )
+    elif action.startswith("test_time_"):
+        i = int(action.rsplit("_", 1)[1])
+        if not 0 <= i < len(TIMES):
+            return
+        answers["time"] = TIMES[i]
+        await query.edit_message_text(
+            "📚 Qaysi kitobni birgalikda o‘qishni va muhokama qilishni xohlaysiz?",
+            reply_markup=kb([
+                [InlineKeyboardButton(book, callback_data=f"test_book_{i}")]
+                for i, book in enumerate(BOOKS)
+            ])
+        )
+    elif action.startswith("test_book_"):
+        i = int(action.rsplit("_", 1)[1])
+        if not 0 <= i < len(BOOKS):
+            return
+        answers["book"] = BOOKS[i]
+        await query.edit_message_text(
+            "🤎 Birinchi uchrashuvimizga albatta kelasizmi?",
+            reply_markup=kb([
+                [InlineKeyboardButton("Ha, albatta! 😊", callback_data="test_attend_yes")],
+                [InlineKeyboardButton("Hozircha aniq ayta olmayman", callback_data="test_attend_maybe")],
+                [InlineKeyboardButton("Yo‘q, bu safar qatnasha olmayman", callback_data="test_attend_no")],
+            ])
+        )
+    elif action.startswith("test_attend_"):
+        answers["attendance"] = {
+            "test_attend_yes": "Ha, albatta",
+            "test_attend_maybe": "Hozircha aniq emas",
+            "test_attend_no": "Yo‘q",
+        }[action]
+        await query.edit_message_text(
+            "💳 Siz uchun qaysi to‘lov turi qulay?",
+            reply_markup=kb([
+                [InlineKeyboardButton("Bir martalik — 70 000 so‘m", callback_data="test_plan_single")],
+                [InlineKeyboardButton("Oylik abonement — 180 000 so‘m", callback_data="test_plan_monthly")],
+            ])
+        )
+    elif action in ("test_plan_single", "test_plan_monthly"):
+        answers["payment"] = (
+            "Bir martalik — 70 000 so‘m"
+            if action == "test_plan_single"
+            else "Oylik abonement — 180 000 so‘m"
+        )
+        await query.edit_message_text(
+            "🧪 Test yakunlandi! Javoblaringiz asosiy bazaga yozilmadi.\n\n"
+            f"Kun: {answers.get('day')}\n"
+            f"Vaqt: {answers.get('time')}\n"
+            f"Kitob: {answers.get('book')}\n"
+            f"Kelish: {answers.get('attendance')}\n"
+            f"To‘lov turi: {answers.get('payment')}"
+        )
+        context.user_data.pop("test_poll", None)
+
 def main():
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("send_uz_poll", send_uz_poll))
     app.add_handler(CommandHandler("poll_results", poll_results))
+    app.add_handler(CommandHandler("stats", poll_results))  # старое имя команды статистики
+    app.add_handler(CommandHandler("test_uz", test_uz))
+    app.add_handler(CallbackQueryHandler(test_poll_handler, pattern=r"^test_"))
     app.add_handler(CallbackQueryHandler(callback_handler))
     print("«Разбор» bot ishga tushdi!")
     app.run_polling()
