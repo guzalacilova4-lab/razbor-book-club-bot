@@ -2,12 +2,22 @@ import json
 import os
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
-    Application, CommandHandler, CallbackQueryHandler, ContextTypes
+    Application, CommandHandler, CallbackQueryHandler, MessageHandler,
+    ContextTypes, filters
 )
 
 TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 DATA_FILE = "participants.json"
 ADMIN_IDS = [5257228897]
+
+# Payment details from the previous working Razbor bot.
+PAYMENT_CARD = "9860100126256138"
+PAYMENT_RECIPIENT = "Гузаль Ачилова"
+SINGLE_VISIT_FEE = "70 000 сум"
+MONTHLY_PASS_FEE = "180 000 сум"
+
+RU_EVENT_KEY = "meeting_20261212_ru_sent"
+UZ_EVENT_KEY = "meeting_20261213_uz_sent"
 
 # Kitoblar ro‘yxati — Guzal yuborgan o‘zbek guruhi uchun tasdiqlangan variantlar.
 BOOKS = [
@@ -360,6 +370,268 @@ async def poll_results(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("\n".join(lines))
 
 
+
+# --- Meeting announcements and payment workflow ---
+MEETING_MESSAGES = {
+    "ru": (
+        "🤎 Сегодня встречаемся в книжном клубе «Разбор»!\n\n"
+        "📅 Суббота, 12 декабря 2026 года\n"
+        "🕓 Начало в 16:00\n"
+        "📍 Самарканд, улица Фархадская, 35\n\n"
+        "Будем рады видеть тебя! Подтверди, пожалуйста, сможешь ли прийти."
+    ),
+    "uz": (
+        "🤎 Ertaga «Разбор» kitob klubida uchrashamiz!\n\n"
+        "📅 Yakshanba, 13-dekabr, 2026-yil\n"
+        "🕑 Boshlanishi: 14:00\n"
+        "📍 Samarqand shahri, Farhod ko‘chasi, 35-uy\n\n"
+        "Sizni kutamiz! Iltimos, kelishingizni tasdiqlang."
+    ),
+}
+
+ATTENDANCE_BUTTONS = {
+    "ru": [
+        [InlineKeyboardButton("✅ Да, буду", callback_data="event_attend_yes")],
+        [InlineKeyboardButton("❌ Не смогу прийти", callback_data="event_attend_no")],
+    ],
+    "uz": [
+        [InlineKeyboardButton("✅ Ha, kelaman", callback_data="event_attend_yes")],
+        [InlineKeyboardButton("❌ Afsuski, bora olmayman", callback_data="event_attend_no")],
+    ],
+}
+
+async def send_meetings(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Send today's announcement only to RU users and tomorrow's only to UZ users."""
+    if update.effective_user.id not in ADMIN_IDS:
+        await update.message.reply_text("Эта команда доступна только организатору.")
+        return
+
+    data = load_data()
+    stats = {"ru_sent": 0, "ru_skipped": 0, "ru_failed": 0,
+             "uz_sent": 0, "uz_skipped": 0, "uz_failed": 0}
+
+    targets = [
+        ("ru", RU_EVENT_KEY, "ru_sent", "ru_skipped", "ru_failed"),
+        ("uz", UZ_EVENT_KEY, "uz_sent", "uz_skipped", "uz_failed"),
+    ]
+    for lang, event_key, sent_key, skipped_key, failed_key in targets:
+        for user_key, person in data.items():
+            if person.get("language") != lang:
+                continue
+            if person.get(event_key):
+                stats[skipped_key] += 1
+                continue
+            try:
+                await context.bot.send_message(
+                    chat_id=int(user_key),
+                    text=MEETING_MESSAGES[lang],
+                    reply_markup=kb(ATTENDANCE_BUTTONS[lang]),
+                )
+                person[event_key] = True
+                stats[sent_key] += 1
+                save_data(data)
+            except Exception as exc:
+                print(f"Meeting announcement failed for {user_key}: {exc}")
+                stats[failed_key] += 1
+
+    await update.message.reply_text(
+        "Рассылка завершена.\n"
+        f"Русская группа (12.12, 16:00): отправлено {stats['ru_sent']}, "
+        f"уже отправлялось {stats['ru_skipped']}, ошибок {stats['ru_failed']}.\n"
+        f"Узбекская группа (13.12, 14:00): отправлено {stats['uz_sent']}, "
+        f"уже отправлялось {stats['uz_skipped']}, ошибок {stats['uz_failed']}."
+    )
+
+async def event_attendance_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    user_key = str(query.from_user.id)
+    data = load_data()
+    person = data.get(user_key)
+    if not person:
+        await query.answer("Avval /start buyrug‘ini bosing.", show_alert=True)
+        return
+
+    lang = person.get("language", "ru")
+    if lang not in ("ru", "uz"):
+        return
+    if query.data == "event_attend_no":
+        person["event_attendance"] = False
+        save_data(data)
+        await query.edit_message_text(
+            "Спасибо за ответ! Будем рады видеть тебя на следующих встречах. 🤎"
+            if lang == "ru" else
+            "Javobingiz uchun rahmat! Sizni keyingi uchrashuvlarda kutamiz. 🤎"
+        )
+        return
+
+    person["event_attendance"] = True
+    save_data(data)
+    prompts = {
+        "ru": "Отлично! 🤎 Выбери формат участия:",
+        "uz": "Ajoyib! 🤎 Ishtirok turini tanlang:",
+    }
+    labels = {
+        "ru": [
+            ("🎟 Разовое посещение — 70 000 сум", "event_plan_single"),
+            ("📚 Месячный абонемент — 180 000 сум", "event_plan_monthly"),
+        ],
+        "uz": [
+            ("🎟 Bir martalik tashrif — 70 000 so‘m", "event_plan_single"),
+            ("📚 Oylik abonement — 180 000 so‘m", "event_plan_monthly"),
+        ],
+    }
+    await query.edit_message_text(
+        prompts[lang],
+        reply_markup=kb([[InlineKeyboardButton(label, callback_data=callback)]
+                         for label, callback in labels[lang]])
+    )
+
+async def event_payment_plan_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    user_key = str(query.from_user.id)
+    data = load_data()
+    person = data.get(user_key)
+    if not person:
+        await query.answer("Пользователь не найден. Нажми /start.", show_alert=True)
+        return
+
+    lang = person.get("language", "ru")
+    plan = "single" if query.data == "event_plan_single" else "monthly"
+    amount = SINGLE_VISIT_FEE if plan == "single" else MONTHLY_PASS_FEE
+    person["participation_plan"] = plan
+    person["amount_due"] = amount
+    person["paid"] = False
+    person["payment_claimed"] = False
+    person["receipt_status"] = None
+    person.pop("receipt_file_id", None)
+    save_data(data)
+
+    if lang == "uz":
+        title = "💳 «Разбор» klubiga bir martalik tashrif" if plan == "single" else "📚 «Разбор» oylik abonementi"
+        plan_note = "" if plan == "single" else "\nAbonement bir oy davomida 4 ta uchrashuvni o‘z ichiga oladi.\n"
+        text = (f"{title}\n\nNarxi: {amount}{plan_note}\n"
+                f"Bank: HUMO\nQabul qiluvchi: {PAYMENT_RECIPIENT}\n"
+                f"Karta raqami: {PAYMENT_CARD}\n\n"
+                "To‘lovdan so‘ng «To‘lov qildim» tugmasini bosing va chekni yuboring. "
+                "To‘lov tashkilotchi tomonidan tekshiriladi.")
+        paid_label = "💸 To‘lov qildim"
+    else:
+        title = "💳 Разовое посещение «Разбора»" if plan == "single" else "📚 Месячный абонемент «Разбора»"
+        plan_note = "" if plan == "single" else "\nАбонемент включает 4 встречи в течение месяца.\n"
+        text = (f"{title}\n\nСтоимость: {amount}{plan_note}\n"
+                f"Банк: HUMO\nПолучатель: {PAYMENT_RECIPIENT}\n"
+                f"Номер карты: {PAYMENT_CARD}\n\n"
+                "После перевода нажми «Я оплатил(а)» и отправь фото чека. "
+                "Мы проверим поступление денег вручную.")
+        paid_label = "💸 Я оплатил(а)"
+
+    await query.edit_message_text(
+        text,
+        reply_markup=kb([[InlineKeyboardButton(paid_label, callback_data="event_paid_request")]])
+    )
+
+async def event_paid_request_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    user_key = str(query.from_user.id)
+    data = load_data()
+    if user_key not in data:
+        await query.answer("Сначала нажми /start.", show_alert=True)
+        return
+    data[user_key]["payment_claimed"] = True
+    data[user_key]["receipt_status"] = "awaiting_receipt"
+    save_data(data)
+    context.user_data["awaiting_receipt"] = True
+    lang = data[user_key].get("language", "ru")
+    await query.edit_message_reply_markup(reply_markup=None)
+    await context.bot.send_message(
+        chat_id=query.from_user.id,
+        text=("📷 Теперь отправь фото или скриншот чека. После проверки мы подтвердим оплату."
+              if lang == "ru" else
+              "📷 To‘lov chekini yoki skrinshotini yuboring. Tekshiruvdan so‘ng to‘lovni tasdiqlaymiz.")
+    )
+
+async def receipt_photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    user_key = str(user.id)
+    data = load_data()
+    if user_key not in data or data[user_key].get("receipt_status") != "awaiting_receipt":
+        return
+    photo = update.message.photo[-1]
+    person = data[user_key]
+    person["receipt_file_id"] = photo.file_id
+    person["receipt_status"] = "pending_review"
+    person["receipt_submitted_at"] = update.message.date.isoformat()
+    save_data(data)
+    context.user_data["awaiting_receipt"] = False
+
+    lang = person.get("language", "ru")
+    name = user.full_name or "Без имени"
+    username = f" (@{user.username})" if user.username else ""
+    plan = person.get("participation_plan", "не выбран")
+    amount = person.get("amount_due", "не указана")
+    review_kb = kb([[
+        InlineKeyboardButton("✅ Подтвердить оплату", callback_data=f"event_receipt_approve:{user_key}"),
+        InlineKeyboardButton("❌ Отклонить", callback_data=f"event_receipt_reject:{user_key}"),
+    ]])
+    sent_admin = False
+    for admin_id in ADMIN_IDS:
+        try:
+            await context.bot.send_photo(
+                chat_id=admin_id,
+                photo=photo.file_id,
+                caption=(f"🧾 Чек на проверку\nУчастник: {name}{username}\n"
+                         f"Telegram ID: {user_key}\nФормат: {plan}\nСумма: {amount}"),
+                reply_markup=review_kb,
+            )
+            sent_admin = True
+        except Exception as exc:
+            print(f"Could not forward receipt from {user_key}: {exc}")
+    response = (
+        "Чек отправлен организатору. Оплата будет подтверждена после проверки."
+        if sent_admin else "Чек сохранён, но уведомить организатора не удалось. Попробуй позже."
+    ) if lang == "ru" else (
+        "Chek tashkilotchiga yuborildi. To‘lov tekshiruvdan so‘ng tasdiqlanadi."
+        if sent_admin else "Chek saqlandi, ammo tashkilotchiga xabar yuborilmadi."
+    )
+    await update.message.reply_text(response)
+
+async def event_receipt_review_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    if query.from_user.id not in ADMIN_IDS:
+        await query.answer("Только организатор может проверять оплату.", show_alert=True)
+        return
+    action, user_key = query.data.split(":", 1)
+    data = load_data()
+    if user_key not in data:
+        await query.edit_message_caption(caption=(query.message.caption or "") + "\nУчастник не найден.", reply_markup=None)
+        return
+    person = data[user_key]
+    lang = person.get("language", "ru")
+    if action == "event_receipt_approve":
+        person["paid"] = True
+        person["receipt_status"] = "approved"
+        user_text = ("✅ Оплата подтверждена! До встречи в «Разборе» 🤎" if lang == "ru"
+                     else "✅ To‘lov tasdiqlandi! «Разбор»da ko‘rishguncha 🤎")
+        admin_label = "✅ ОПЛАТА ПОДТВЕРЖДЕНА"
+    else:
+        person["paid"] = False
+        person["receipt_status"] = "rejected"
+        user_text = ("❌ Не удалось подтвердить чек. Проверь перевод и отправь корректный чек или свяжись с организатором."
+                     if lang == "ru" else
+                     "❌ Chekni tasdiqlab bo‘lmadi. O‘tkazmani tekshirib, to‘g‘ri chekni yuboring yoki tashkilotchi bilan bog‘laning.")
+        admin_label = "❌ ЧЕК ОТКЛОНЁН"
+    save_data(data)
+    try:
+        await context.bot.send_message(chat_id=int(user_key), text=user_text)
+    except Exception as exc:
+        print(f"Could not notify participant {user_key}: {exc}")
+    await query.edit_message_caption(caption=(query.message.caption or "") + f"\n\n{admin_label}", reply_markup=None)
+
+
 async def test_uz(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Send a private, admin-only Uzbek poll preview without changing participants.json."""
     if update.effective_user.id not in ADMIN_IDS:
@@ -461,7 +733,13 @@ def main():
     app.add_handler(CommandHandler("poll_results", poll_results))
     app.add_handler(CommandHandler("stats", poll_results))  # старое имя команды статистики
     app.add_handler(CommandHandler("test_uz", test_uz))
+    app.add_handler(CommandHandler("send_meetings", send_meetings))
     app.add_handler(CallbackQueryHandler(test_poll_handler, pattern=r"^test_"))
+    app.add_handler(CallbackQueryHandler(event_attendance_handler, pattern=r"^event_attend_(yes|no)$"))
+    app.add_handler(CallbackQueryHandler(event_payment_plan_handler, pattern=r"^event_plan_(single|monthly)$"))
+    app.add_handler(CallbackQueryHandler(event_paid_request_handler, pattern=r"^event_paid_request$"))
+    app.add_handler(CallbackQueryHandler(event_receipt_review_handler, pattern=r"^event_receipt_(approve|reject):"))
+    app.add_handler(MessageHandler(filters.PHOTO, receipt_photo_handler))
     app.add_handler(CallbackQueryHandler(callback_handler))
     print("«Разбор» bot ishga tushdi!")
     app.run_polling()
